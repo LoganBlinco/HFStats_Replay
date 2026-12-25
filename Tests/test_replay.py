@@ -84,7 +84,15 @@ class Replay(unittest.TestCase):
         if not missing:
             self.docs[prefix+"Positions"] = data["rounds"][rid]["Positions"]
         p = self.page
-        p.fill("#path", "/" + path + MATCH + suffix.format(rid))
+        if suffix:
+            p.fill("#matchId", "/" + path + MATCH + suffix.format(rid))
+        else:
+            _, env, _, server, interval, _ = path.split("/")
+            p.select_option("#mod", label="Linebattle" if name == "LBStats" else "XMG")
+            p.select_option("#environment", label="Dev" if env == "dev" else "Live (v2)")
+            p.select_option("#server", label=server)
+            p.fill("#interval", " " + interval + " ")
+            p.fill("#matchId", " " + MATCH + " ")
         p.click("#source .primary")
         expect(p.locator("#player")).to_be_visible()
         self.assertCountEqual(self.requests, [("GET", url) for url in
@@ -95,7 +103,30 @@ class Replay(unittest.TestCase):
         self.playback()
 
     def test_xmg_quarterly(self):
+        self.load("XMG", "HFStatsXMG/dev/Matches/Public/2026_Q4/")
+        self.playback()
+
+    def test_live_linebattle(self):
+        self.load("LBStats", "HFStatsLB/v2/Matches/Naval/2026_12_24/")
+        self.playback()
+
+    def test_server_options(self):
+        p = self.page
+        p.set_viewport_size({"width": 390, "height": 844})
+        p.select_option("#server", label="Naval")
+        p.select_option("#mod", label="XMG")
+        expect(p.locator("#server")).to_have_value("Public")
+        expect(p.locator("#server option", has_text="Naval")).to_have_count(0)
+        p.select_option("#server", label="EUScrim")
+        self.assertTrue(p.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        p.select_option("#mod", label="Linebattle")
+        expect(p.locator("#server option", has_text="EUScrim")).to_have_count(0)
+
+    def test_round_path_autofill(self):
         self.load("XMG", "HFStatsXMG/dev/Matches/Public/2026_Q4/", "/Rounds/{}/Data/History")
+        expect(self.page.locator("#mod")).to_have_value("HFStatsXMG")
+        expect(self.page.locator("#interval")).to_have_value("2026_Q4")
+        expect(self.page.locator("#matchId")).to_have_value(MATCH)
         expect(self.page.locator("#rounds .active")).to_have_text("Round 2")
         self.playback()
 
@@ -126,9 +157,20 @@ class Replay(unittest.TestCase):
         p.click("#rounds button:last-child")
         self.playback()
 
+    def test_invalid_fields(self):
+        p = self.page
+        p.fill("#interval", "foo/bar")
+        p.fill("#matchId", MATCH)
+        p.click("#source .primary")
+        expect(p.locator("#status")).to_contain_text("interval ID")
+        p.fill("#interval", "2026_Q4")
+        p.fill("#matchId", "invalid")
+        p.click("#source .primary")
+        expect(p.locator("#status")).to_contain_text("match GUID")
+        self.assertFalse(self.requests)
+
     def test_bad_path(self):
-        self.page.fill("#path", "HFStatsLB/dev/Matches/Test/../" + MATCH)
-        self.page.click("#source .primary")
+        self.page.fill("#matchId", "HFStatsLB/dev/Matches/Test/../" + MATCH)
         expect(self.page.locator("#status")).to_contain_text("Invalid document path")
         self.assertFalse(self.requests)
 

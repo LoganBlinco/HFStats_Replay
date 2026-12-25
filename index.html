@@ -299,9 +299,6 @@
     #status {
       font-size: 13px;
     }
-    #source label:first-child {
-      min-width: 0;
-    }
     #score {
       border-right: 1px solid var(--line);
       padding-right: 20px;
@@ -337,8 +334,17 @@
         font-size: 32px;
       }
     }
-    #path {width:100%;font:14px/1.65 monospace}
-    #source label {flex:1 1 540px; min-width:0}
+    #source {display:grid; grid-template-columns:1fr 1fr 1.35fr 1.2fr 2.6fr}
+    #source label {min-width:0}
+    #source input, #source select {width:100%; height:42px; font-size:15px}
+    #source .row {grid-column:1/-1}
+    @media(max-width:1050px) {
+      #source {grid-template-columns:repeat(2,minmax(0,1fr))}
+      #source label:last-of-type {grid-column:1/-1}
+    }
+    @media(max-width:480px) {
+      #source label:nth-child(n+3) {grid-column:1/-1}
+    }
     #settings {padding:16px}
     #settings .row {gap:10px}
     #settings .sub {margin:10px 0 0;font-size:13px}
@@ -354,7 +360,7 @@
     #format {font-size:13px;color:var(--muted)}
     #rows td {white-space:nowrap}
     #rows td:first-child {white-space:normal}
-    @media(max-width:850px){#source label{flex-basis:100%}#save{margin:0}#source button{flex:auto}}
+    @media(max-width:850px){#save{margin:0}#source button{flex:auto}}
   </style>
   <header>
     <strong><span>HF</span>Stats</strong>
@@ -365,17 +371,36 @@
     <details id="settings" class="box" open>
       <summary id="location">Match source · Public Firestore</summary>
       <form id="source" class="row">
-        <label>LBStats or XMG path
-          <input id="path" required spellcheck="false" autocomplete="off"
-            placeholder="/HFStatsLB/dev/Matches/Test/2026_12_24/{match-id}" />
+        <label>Mod type
+          <select id="mod">
+            <option value="HFStatsLB">Linebattle</option>
+            <option value="HFStatsXMG">XMG</option>
+          </select>
         </label>
-        <button class="primary">Load match</button>
-        <button type="button" id="open">Open JSON</button>
-        <input type="file" id="file" accept=".json,application/json" hidden />
-        <button type="button" id="demo">LBStats demo</button>
-        <button type="button" id="arena">XMG demo</button>
+        <label>Environment
+          <select id="environment">
+            <option value="dev">Dev</option>
+            <option value="v2">Live (v2)</option>
+          </select>
+        </label>
+        <label>Server type
+          <select id="server" required></select>
+        </label>
+        <label>Interval ID
+          <input id="interval" required spellcheck="false" autocomplete="off" />
+        </label>
+        <label>Match ID
+          <input id="matchId" required spellcheck="false" autocomplete="off" placeholder="Paste match GUID" />
+        </label>
+        <div class="row">
+          <button class="primary">Load match</button>
+          <button type="button" id="open">Open JSON</button>
+          <input type="file" id="file" accept=".json,application/json" hidden />
+          <button type="button" id="demo">LBStats demo</button>
+          <button type="button" id="arena">XMG demo</button>
+        </div>
       </form>
-      <p class="sub">Paste an HFStatsLB or HFStatsXMG path to a match, round, History or Positions document. Public reads only. Open a saved JSON file for offline playback.</p>
+      <p class="sub">Use the interval recorded by the server. You can also paste a full Firestore path into Match ID to fill the fields.</p>
       <div id="status" role="status"></div>
     </details>
     <div id="match" hidden>
@@ -695,7 +720,24 @@
     }
     const demos = {"LBStats":{"match":{"attackerRoundWins":{"integerValue":"1"},"defenderRoundWins":{"integerValue":"1"},"isComplete":{"booleanValue":true},"roundIds":{"arrayValue":{"values":[{"stringValue":"aaaaaaaa-0000-0000-0000-000000000001"},{"stringValue":"aaaaaaaa-0000-0000-0000-000000000002"}]}},"serverName":{"stringValue":"LBStats \u00b7 Training match"}},"rounds":{"aaaaaaaa-0000-0000-0000-000000000001":{"History":{"version":{"integerValue":"2"},"attackingFaction":{"stringValue":"Britain"},"defendingFaction":{"stringValue":"France"},"mapName":{"stringValue":"Fausberg Forest"},"gameplayMode":{"stringValue":"Army Battlefield"},"events":{"bytesValue":"IAcAAAAAAAEGQXJjaGVyAAAAAAAAAAABAAC+wgAAgEBNp4jCBwAAAAACAQRCZWxsAAACAAAAAAABa6PPQgAAkEAQz7/BBwAAAAAEAQZDYXJ0ZXIAAAAAAAAAAAEyCcXCAACgQMjOgsIHAAAAAAYBBURveWxlAAACAAAAAAABFSuvQgAAsEC8KwLCBwAAAAAIAQVFbGxpcwAAAAAAAAAAATcMscIAAMBAGmx8wgcAAAAACgEFRmluY2gAAAIAAAAAAAFBqsdCAADQQEnTeMEHAAAAAAwBBUdyYW50AAAAAAAAAAABxM7OwgAA4EAHWCfCBwAAAAAOAQVIZWF0aAAAAgAAAAAAAR4Ku0IAAPBAdVCPQAcAAAAAEAEGSXJ2aW5nAAAAAAAAAAAB6gKswgAAAEGOsvHBBwAAAAASAQVKb25lcwAAAgAAAAAAAevIuUIAAAhBvkYKPwcAAAAAFAEES2VycgAAAAAAAAAAAaROzsIAABBBWsYSwgcAAAAAFgEFTGV3aXMAAAIAAAAAAAFYuMhCAAAYQTkAREEKkMI1QBAACnA9ikASAAoAALhAAAAKmpm5QBQACQAAwEAAAgABAAAIAADAQAIACsT16EAWAAoAABxBBgAJAAAgQQYIAAEAAAgAACBBCAAKAABcQQQACQAAYEEEBgABAAAIAABgQQYACgAAjkEOAAkAAJBBDgwAAQAACAAAkEEMAAoAAK5BEAAJAACwQRAKAAEAAAgAALBBCgACAADwQQAA"},"scoreboard":{"bytesValue":"DAEGQXJjaGVyAQZBcmNoZXIAAgAAAgAAAAEEQmVsbAIEQmVsbAICAAAAAAIAAQZDYXJ0ZXIDBkNhcnRlcgACAAACAAAAAQVEb3lsZQQFRG95bGUCAgAAAgACAAEFRWxsaXMFBUVsbGlzAAIAAAAAAgABBUZpbmNoBgVGaW5jaAICAAAAAAIAAQVHcmFudAcFR3JhbnQAAgAAAAACAAEFSGVhdGgIBUhlYXRoAgIAAAIAAAABBklydmluZwkGSXJ2aW5nAAIAAAIAAAABBUpvbmVzCgVKb25lcwICAAAAAAAAAQRLZXJyCwRLZXJyAAIAAAAAAAABBUxld2lzDAVMZXdpcwICAAAAAAAA"}},"Positions":{"data":{"bytesValue":"DAExBkFyY2hlch8A6w7VCgoMGAoQCgoYAAoiCwoyFQpAGwpQHQpcHQpoGQpuEQp0CQpyAgpsDApmGgpYJApKLgo6NAouOgoeOAoWNgoOMAoKKAoOHgoSEAoaBgooAwo4DwpEFQpUGwpgGwEyBEJlbGwHAJwQ3wMKOycKSzUKV0EKZUcKa0kKcUUBMwZDYXJ0ZXIfALEPmwoKchkKchUKcBEKagkKYAEKUgoKRBQKNB4KJigKGi4KEjQKDDQKCjQKEDAKFigKICAKLhYKPgwKTAAKWgkKZA8KbhUKchcKdBcKbhUKZg8KXAUKTAIKQAwKLhgBNAVEb3lsZQ8A2A2JBQpVLQpHHQo3DQopBAodFAoTIAoLLAoLLgoLMAoTKgodIAopFgo3BApHCwE1BUVsbGlzCwDpDe0JChYaCg4kCgwsCgwyChI2Cho2CiY0CjQuCkQmClIcATYFRmluY2gXAMwPtwIKFywKISoKMSQKPRgKTwwKWwUKZRMKbyUKcTEKcTsKbUUKY0UKWUUKST8KOzUKLScKHxkKEwkKDQYKCxYKCx4KESgBNwVHcmFudBMAkxDDBgpYNApkLApuIApyEgpyBgpwBwpoEQpcGwpOHwpAIwoyHwokGwoYEQoOBwoMBgoMFAoQIAoYLgE4BUhlYXRoHwDODloKbyUKaTMKXzkKUT8KRT8KMz0KJzUKGS0KER8KCxMKCwMKDQgKFRIKHxwKKyIKPSQKSSIKWRwKYxIKbQgKcQUKcxEKbSEKZSsKWzMKTTsKPz0KLz0KITcKFy8BOQZJcnZpbmcfALcN2wQKOiMKKicKHikKFCUKDh8KChEKDgUKEggKHhoKKCgKOjQKRkAKVkQKYkgKbEQKcDwKdDIKcCQKahYKXgQKUgkKRBcKNCEKJikKGisKEikKDCEKDBkKDgsKFgQCMTAFSm9uZXMfAMIOCgoLJwoLHQoPEQoZBwolBgozDgpDFgpRHApdHAppGgpvFgpxEApxBAprBQphEQpVGwpFJwo5LQopNQobNQoTNwoLMQoLKwoNIwoRFwodDQopAQo5CApHEApVGAIxMQRLZXJyHwCPEN0FCjASCj4iCk4yClw+CmZGCnBKCnJKCnJGCm46CmYuClgcCkwOCjwFCi4TCiIfChQpChAvCgotCgwpChIhChoRCigFCjQOCkQeClIuCmA6CmpGCnBKCnRKCnBIAjEyBUxld2lzHwDYD/YBCmsWCnEYCnMYCm0WCmcQCl0ICk8BCj8LCjEXCiMfChcpCg8vCgszCgszCg0xChctCiMlCi8dCj8TCk8HClsCCmUMCm8SCnEYCnEYCm0YCmMUClcOCksGCjsF"}}},"aaaaaaaa-0000-0000-0000-000000000002":{"History":{"version":{"integerValue":"2"},"attackingFaction":{"stringValue":"Britain"},"defendingFaction":{"stringValue":"France"},"mapName":{"stringValue":"Fausberg Forest"},"gameplayMode":{"stringValue":"Army Battlefield"},"events":{"bytesValue":"IAcAAAAAAAEGQXJjaGVyAAAAAAAAAAAB/A+wwgAAgEAAAIVCBwAAAAACAQRCZWxsAAACAAAAAAABX6AgwgAAkEDLWJHCBwAAAAAEAQZDYXJ0ZXIAAAAAAAAAAAG7D7/CAACgQNbsiUIHAAAAAAYBBURveWxlAAACAAAAAAABb64ywgAAsEBQPHXCBwAAAAAIAQVFbGxpcwAAAAAAAAAAAYkslMIAAMBA5t13QgcAAAAACgEFRmluY2gAAAIAAAAAAAGwLRTBAADQQPrDi8IHAAAAAAwBBUdyYW50AAAAAAAAAAAB9f1JwgAA4EDvw5BCBwAAAAAOAQVIZWF0aAAAAgAAAAAAAd56br8AAPBAe+2CwgcAAAAAEAEGSXJ2aW5nAAAAAAAAAAAByNlJwgAAAEHh0HBCBwAAAAASAQVKb25lcwAAAgAAAAAAAbM+lMAAAAhBpAyCwgcAAAAAFAEES2VycgAAAAAAAAAAAYseKcIAABBBP2qQQgcAAAAAFgEFTGV3aXMAAAIAAAAAAAGQ89hBAAAYQQqBjMIKkMI1QBAACnA9ikASAAoAALhABgAKmpm5QBQACQAAwEAGBAABAAAIAADAQAQACsT16EAWAAoAABxBAAAJAAAgQQACAAEAAAgAACBBAgAKAABcQQoACQAAYEEKCAABAAAIAABgQQgACgAAjkEQAAkAAJBBEA4AAQAACAAAkEEOAAoAAK5BEgAJAACwQRIMAAEAAAgAALBBDAACAADwQQIA"},"scoreboard":{"bytesValue":"DAEGQXJjaGVyAQZBcmNoZXIAAgAAAgAAAAEEQmVsbAIEQmVsbAICAAAAAAIAAQZDYXJ0ZXIDBkNhcnRlcgACAAAAAAIAAQVEb3lsZQQFRG95bGUCAgAAAgAAAAEFRWxsaXMFBUVsbGlzAAIAAAAAAgABBUZpbmNoBgVGaW5jaAICAAACAAAAAQVHcmFudAcFR3JhbnQAAgAAAAACAAEFSGVhdGgIBUhlYXRoAgIAAAAAAgABBklydmluZwkGSXJ2aW5nAAIAAAIAAAABBUpvbmVzCgVKb25lcwICAAACAAAAAQRLZXJyCwRLZXJyAAIAAAAAAAABBUxld2lzDAVMZXdpcwICAAAAAAAA"}},"Positions":{"data":{"bytesValue":"DAExBkFyY2hlch8A3w2yCgofBworCwozDwo1FwozIwopKwobNwoJPwoISQocSwowUQpATwpOSwpWRQpYPQpWMwpQJwpCHwowFQogDQoMCQoHBwoXBwolDQovEQozGwoxJQopMQofOQoPQwEyBEJlbGwLAKMGrQsKUSoKUzQKUT4KR0gKO0wKK1AKGVAKBU4KCkgKHEABMwZDYXJ0ZXIHAPUO5AoKAU8KDk8KHk0KMEkKPkEKRjkBNAVEb3lsZR8A/QbJCQoCPAoWMgomKAo0Hgo4FAo6Dgo0CAoqCAoaCgoGDgoNFAojHgo1KApJMgpTPApdRgpfSgpZUApPUApBTgotSgoZQgoDOgoSLgoiJAoyGgo4Ego8DAo4CAowCAE1BUVsbGlzDwDJC9gJCkYPCkYJCj4HCjYHCioLChwRCgwbCgAjCg0vChc5Ch1BCiFJCh9NChtRATYFRmluY2gfALkB9QoKJBAKEhoKAyIKGSwKMTYKQUAKU0oKXUwKYVAKX1AKV04KSUYKNz4KIzQKDSoKCiAKHBYKLhAKOAoKPggKPggKNAwKKhQKFhoKBCYKEzAKKToKPUQKT0oKWU4BNwVHcmFudBcA8QeoCwoGPQoFRQoRSwoZTwofTwofTQodRwoZQQoNNQoDLQoKIQoaFwomEQoyCQo8BwpEBwpGCwpEDwpAGQo2IQosLQoeNwE4BUhlYXRoEwARnQoKXU4KX0oKWUQKTzoKPzAKKyQKFRwKABIKEg4KJggKMggKOAoKPA4KNhgKLCAKHioKDDQKCz4BOQZJcnZpbmcfAPEHtAkKHycKFx0KCRUKBAsKFAkKJgcKNAcKQA0KSBMKTB0KTicKSDEKQDkKMkUKJEkKEk8KBE8KDU8KGUcKI0MKKTcKKS8KJyMKHRsKExEKAwsKDAcKHgcKLgkKPg8CMTAFSm9uZXMfAFuTCgoGCAoYCAomDAouEgo0GgoyJgosLgogOgoSQgoASgoRTgonUAo1UApFTApPRApVPApVMgpPKApFHgo3FAonDgoTCAoBCAoQCgoeDAoqFgouHgowKAosMgokPAIxMQRLZXJyHwDNBqQLCkohClIrClY1ClY/ClBHCkRNCjZPCiJPChBLCgNHChM9CiMzCi8rCjMfCjMVCi0PCiMJChMHCgMHChILCiQRCjgbCkYjClIvClo5ClpBClRJCkxPCjxPCixPAjEyBUxld2lzHwCeBP0KChhMCgpQCgVQChNOCiVICjNCCj84CkcuCksiCksaCkUQCj0MCjEICiEIChEKCgMSCgwYChgiCiIsCiY4CiZACiJIChxOChBQCgJQCg1MChtICis+Cjc0CkEq"}}}}},"XMG":{"match":{"attackerRoundWins":{"integerValue":"1"},"defenderRoundWins":{"integerValue":"1"},"isComplete":{"booleanValue":true},"roundIds":{"arrayValue":{"values":[{"stringValue":"aaaaaaaa-0000-0000-0000-000000000001"},{"stringValue":"aaaaaaaa-0000-0000-0000-000000000002"}]}},"serverName":{"stringValue":"XMG \u00b7 Arena practice"}},"rounds":{"aaaaaaaa-0000-0000-0000-000000000001":{"History":{"version":{"integerValue":"2"},"attackingFaction":{"stringValue":"Britain"},"defendingFaction":{"stringValue":"France"},"mapName":{"stringValue":"Fausberg Forest"},"gameplayMode":{"stringValue":"Melee Arena"},"events":{"bytesValue":"FwcAAAAAAAEGQXJjaGVyAAAAAAAAAAABAABAwQAAgEC57LDBBwAAAAACAQRCZWxsAAACAAAAAAABHAlvQQAAkEASxH/BBwAAAAAEAQZDYXJ0ZXIAAAAAAAAAAAExw1LBAACgQAjMo8EHAAAAAAYBBURveWxlAAACAAAAAAAB4XIYQQAAsEDWZJHBBwAAAAAIAQVFbGxpcwAAAAAAAAAAAed1HcEAAMBAuFWYwQcAAAAACgEFRmluY2gAAAIAAAAAAAEDxllBAADQQHSAPcEHAAAAAAwBBUdyYW50AAAAAAAAAAABCtJswQAA4ECtkDTBBwAAAAAOAQVIZWF0aAAAAgAAAAAAAfoaOEEAAPBA5wOQwAcAAAAAEAEGSXJ2aW5nAAAAAAAAAAABxgcQwQAAAEFbz9fABwAAAAASAQVKb25lcwAAAgAAAAAAAXPCNEEAAAhBG7GkwAcAAAAAFAEES2VycgAAAAAAAAAAAV98a8EAABBBcc4DwQcAAAAAFgEFTGV3aXMAAAIAAAAAAAE/llxBAAAYQUOfE78JAADAQAACAAEAAAgAAMBAAgAJAAAgQQYIAAEAAAgAACBBCAAJAABgQQQGAAEAAAgAAGBBBgAJAACQQQ4MAAEAAAgAAJBBDAAJAACwQRAKAAEAAAgAALBBCgAEAADwQQIBAAI="},"scoreboard":{"bytesValue":"DAEGQXJjaGVyAQZBcmNoZXIAAgACAAAAAAEEQmVsbAIEQmVsbAICAAAAAAIAAQZDYXJ0ZXIDBkNhcnRlcgACAAIAAAAAAQVEb3lsZQQFRG95bGUCAgACAAACAAEFRWxsaXMFBUVsbGlzAAIAAAAAAgABBUZpbmNoBgVGaW5jaAICAAAAAAIAAQVHcmFudAcFR3JhbnQAAgAAAAACAAEFSGVhdGgIBUhlYXRoAgIAAgAAAAABBklydmluZwkGSXJ2aW5nAAIAAgAAAAABBUpvbmVzCgVKb25lcwICAAAAAAAAAQRLZXJyCwRLZXJyAAIAAAAAAAABBUxld2lzDAVMZXdpcwICAAAAAAAA"}},"Positions":{"data":{"bytesValue":"DAExBkFyY2hlch8A7wG5AwoHBgoDAAoDAQoABQoGCQoKCwoQCwoUCwoYCwoaBwoaBQocAQoaAgoWBgoSCgoODAoIEAoEEAoAEAoDEAoFDgoHCgoFCAoFBAoBAAoCBQoIBQoMCQoSCwoUCwEyBEJlbGwHAKoCvwIKCQsKDQ0KERMKFRUKGRUKGRUBMwZDYXJ0ZXIfAIcCmQMKGgkKHAkKGgkKGAUKFgEKEAAKDAYKBgYKAgwKAQwKBRAKBQ4KBxAKBQwKAwwKAAgKBAQKCgIKDgEKFAUKFgcKGgkKGgkKHAkKGgkKFgcKFAMKDgEKCgIKBgYBNAVEb3lsZQ8AvgHrAgoRCwoLBwoHAQoDBAoCCAoEDgoGEAoIEgoGEgoGEAoADgoBCgoHBAoNAQE1BUVsbGlzCwDDAfsCCgMGCgUKCgcMCgUOCgUQCgEQCgIOCgYOCgwKChAGATYFRmluY2gXAJAC6wEKBBIKARAKAw4KCQoKDwYKEwIKFwUKGQkKGQ0KGxEKFxMKFxUKERMKDREKBw8KBQsKAgUKBAAKBgQKBgoKCAwKBBABNwVHcmFudBMApwLhAQoSEAoWDAoaCAocBAoaAQoaAwoYCQoUCQoQDQoKDQoEDQoCCQoDCQoFAwoFAAoHBAoFCAoBDAE4BUhlYXRoHwDmAVkKGQkKFw0KFREKDxEKCxMKBREKAQ8KAgsKBAkKCAMKBgIKBgQKBAoKAAwKAw4KBw4KDQ4KEwoKFQoKGQQKGQIKGwUKGQcKFQsKEw8KDw8KCREKAxEKAQ8KBA0BOQZJcnZpbmcfALMBhQEKCA0KBA8KAQ8KAw8KBQsKBwkKBQMKBQAKAAYKAgwKCBAKDBIKEhQKFhYKGBQKHBIKGg4KHAoKGAQKFAAKEAUKDAsKBg0KAg8KAQ8KBQ8KBQ0KBwsKBQUKAwECMTAFSm9uZXMfAOIBZQoICwoGBQoGAwoCAAoBBAoFCAoLCgoPCgoTDAoXDAoZCgobBgoZBAoZAgoVAwoRBwoLCQoHDQoBDQoADwoGDwoGDQoICwoGCQoEBQoCAQoDAgoHBAoLCAoRCgIxMQRLZXJyHwClAqMBCgYECggIChAOChQSChYWChoWChwWChoWChoQChgMChIICg4CCgoDCgQJCgALCgMPCgURCgcRCgURCgULCgEJCgIDCgYCCgwIChAMChYSChgUChoWChwYChoUAjEyBUxld2lzHwCUAgsKGQoKGQoKGwoKGQoKFwgKEwYKDQIKCwEKAwUKAQcKAgsKBg0KCA0KBg8KBg0KBAsKAAsKBQUKCQMKDwAKEwIKFQYKGQoKGwoKGwoKFwoKFwoKEQYKDQQKBwI="}}},"aaaaaaaa-0000-0000-0000-000000000002":{"History":{"version":{"integerValue":"2"},"attackingFaction":{"stringValue":"Britain"},"defendingFaction":{"stringValue":"France"},"mapName":{"stringValue":"Fausberg Forest"},"gameplayMode":{"stringValue":"Melee Arena"},"events":{"bytesValue":"FwcAAAAAAAEGQXJjaGVyAAAAAAAAAAABy+LjwQAAgEBmZgZBBwAAAAACAQRCZWxsAAACAAAAAAABBze+wQAAkEAtUyfBBwAAAAAEAQZDYXJ0ZXIAAAAAAAAAAAGG8/DBAACgQKKIE0EHAAAAAAYBBURveWxlAAACAAAAAAABelHDwQAAsEChbdXABwAAAAAIAQVFbGxpcwAAAAAAAAAAAanVsMEAAMBA3XHcQAcAAAAACgEFRmluY2gAAAIAAAAAAAG66zvBAADQQAJxGMEHAAAAAAwBBUdyYW50AAAAAAAAAAABpf5VwQAA4EA6xiVBBwAAAAAOAQVIZWF0aAAAAgAAAAAAATGhAcEAAPBAr98AwQcAAAAAEAEGSXJ2aW5nAAAAAAAAAAABivBHwQAAAEF7pMlABwAAAAASAQVKb25lcwAAAgAAAAAAAYyAB8EAAAhBOhD9wAcAAAAAFAEES2VycgAAAAAAAAAAAVxuDsEAABBBD9ckQQcAAAAAFgEFTGV3aXMAAAIAAAAAAAE60z5AAAAYQSxpGsEJAADAQAYEAAEAAAgAAMBABAAJAAAgQQACAAEAAAgAACBBAgAJAABgQQoIAAEAAAgAAGBBCAAJAACQQRAOAAEAAAgAAJBBDgAJAACwQRIMAAEAAAgAALBBDAAEAADwQQQAAgA="},"scoreboard":{"bytesValue":"DAEGQXJjaGVyAQZBcmNoZXIAAgACAAAAAAEEQmVsbAIEQmVsbAICAAAAAAIAAQZDYXJ0ZXIDBkNhcnRlcgACAAAAAAIAAQVEb3lsZQQFRG95bGUCAgACAAAAAAEFRWxsaXMFBUVsbGlzAAIAAAAAAgABBUZpbmNoBgVGaW5jaAICAAIAAAAAAQVHcmFudAcFR3JhbnQAAgAAAAACAAEFSGVhdGgIBUhlYXRoAgIAAAAAAgABBklydmluZwkGSXJ2aW5nAAIAAgAAAAABBUpvbmVzCgVKb25lcwICAAIAAAAAAQRLZXJyCwRLZXJyAAIAAAAAAAABBUxld2lzDAVMZXdpcwICAAAAAAAA"}},"Positions":{"data":{"bytesValue":"DAExBkFyY2hlch8AuQSoAQoNBgoRBAoTAgoVAQoTAwoPBQoNCwoFDQoADwoGEQoMEwoSEQoYEQoaDwoaCwoaCQoWBQoUAQoMAAoIAgoABAoFBgoJBAoPBAoTAgoTAQoTBQoPBwoNCwoJDQEyBEJlbGwLANsD0QEKFwYKGQoKFw4KExAKDxAKCxQKBRIKABQKCBAKDA4BMwZDYXJ0ZXIHANkEuAEKAxEKAhMKBhEKDhEKEA0KFgsBNAVEb3lsZR8A5wOFAQoEDAoKCgoQBAoUBAoWAQoWAQoWBQoQAwoMBQoGAQoBAQoHAgoPBgoVCgoXDAobEAobEAobFAoXEgoREgoLEgoFDgoCDAoICAoQBAoSAAoYAAoWAwoWBQoUAwE1BUVsbGlzDwC5A4oBChQCChQEChIGCg4ECgwECgYCCgABCgEDCgcHCgsLCgsNCg0PCg8TCgsRATYFRmluY2gfAOkBvQEKEAEKCAAKAgQKBQgKCwoKEw4KFxAKGxIKHRQKHRIKGRIKFRAKDQwKCQoKAAYKBgQKDAAKEgMKFgMKGAMKGAUKFAMKEgAKCgAKBAYKAQgKCwwKEQ4KFRIKGxIBNwVHcmFudBcAiwLQAQoACwoFDwoJEQoLEwoLEQoNEQoNEQoLCwoHCwoDBQoAAwoGAQoKAgoMBAoSBgoSBAoWBAoSAgoSAAoQAwoMBQoGCwE4BUhlYXRoEwChAaEBChsSCh0SChkOChcMChEICgkECgUCCgQBCgoBCg4FChQDChYFChgBChQAChICCg4ICgYKCgAMATkGSXJ2aW5nHwD5AX4KDQUKCwEKBQAKAQQKBAQKCgYKDgQKEgQKFAAKGAEKFgUKFAcKEgsKDg8KCg8KAhMKAREKBxMKCw8KDQ0KEQsKDwcKDwMKDQEKCQIKAwQKAAQKCAYKDAQKEAICMTAFSm9uZXMfAKkBnQEKBgUKCgMKEAMKEgEKFAIKFAQKEggKDgwKCg4KAhAKARQKCRIKDxQKExAKFxAKFwwKGQoKFwQKEwIKDwAKCQMKAQMKAgUKCAMKDgEKEAEKFAIKEgYKEgoKEAwCMTEES2Vych8AsQHOAQoWAwoYBQoaCQoYDQoYDwoUEQoOEwoKEQoCEQoFDwoJDQoNCQoTBQoTAwoTAAoRBAoPBAoJBAoDBgoCBAoKAAoOAAoUBQoaBwoaCQoaDwoaDwoWEQoQEwoMEQIxMgVMZXdpcx8APMEBCgwSCgYSCgIUCgUSCgcQCg0OChEMChUGChUEChUCChMBChEDCgsFCgkDCgEDCgIBCgYACgwECg4GChAMChAMCg4SCgwSCgoSCgQUCgESCgUQCgsMCg8KChEG"}}}}}};
     const guid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-    function matchPath(value) {
+    const servers = {
+      HFStatsLB: ["Public", "Test", "Naval", "Melee", "RecoveryStaging", "EULeague1", "EULeague2",
+        "NALeague1", "NALeague2", "AuzLeague1", "AuzLeague2"],
+      HFStatsXMG: ["Public", "Test", "EUScrim", "NAScrim", "EULeague1", "EULeague2", "EULeague3",
+        "NALeague1", "NALeague2", "NALeague3", "RollerMelee", "AUZScrim"],
+    };
+    function updateServers() {
+      const mod = $("mod").value;
+      const server = $("server");
+      const previous = server.value;
+      server.replaceChildren(...servers[mod].map(name => new Option(name, name)));
+      if (servers[mod].includes(previous)) server.value = previous;
+      $("interval").placeholder = mod === "HFStatsLB" ? "2026_12_24" : "2026_Q4";
+    }
+    updateServers();
+    $("mod").onchange = updateServers;
+
+    function parsePath(value) {
       let parts = value.trim().replace(/^\/+|\/+$/g, "").split("/");
       let roundId;
       if (parts.length === 10 && parts[8] === "Data" && ["History", "Positions"].includes(parts[9]))
@@ -706,7 +748,38 @@
       }
       if (parts.length !== 6 || parts[2] !== "Matches" || !guid.test(parts[5]))
         throw Error("Use /collection/environment/Matches/server/period/match-GUID");
-      return {path: parts.map(segment).join("/"), roundId};
+      const [mod, env, , server, interval, id] = parts;
+      if (!Object.hasOwn(servers, mod) || !servers[mod].includes(server) || !["dev", "v2"].includes(env))
+        throw Error("Check the mod, environment and server type in the path.");
+      segment(interval);
+      return {mod, env, server, interval, id, roundId};
+    }
+    let requestedRound;
+    $("source").oninput = (event) => {
+      requestedRound = undefined;
+      put("status", "");
+      if (event.target !== $("matchId") || !event.target.value.includes("/")) return;
+      try {
+        const data = parsePath(event.target.value);
+        $("mod").value = data.mod;
+        updateServers();
+        $("environment").value = data.env;
+        $("server").value = data.server;
+        $("interval").value = data.interval;
+        $("matchId").value = data.id;
+        requestedRound = data.roundId;
+      } catch (error) {
+        put("status", error.message);
+      }
+    };
+    function matchPath() {
+      const interval = $("interval").value.trim();
+      const id = $("matchId").value.trim();
+      if (!interval || [".", ".."].includes(interval) || /[\\/]/.test(interval))
+        throw Error("Enter a valid interval ID without slashes.");
+      if (!guid.test(id)) throw Error("Enter a valid match GUID.");
+      const parts = [$("mod").value, $("environment").value, "Matches", $("server").value, interval, id.toLowerCase()];
+      return {path: parts.map(segment).join("/"), roundId: requestedRound};
     }
     $("source").onsubmit = (e) => {
       e.preventDefault();
@@ -741,7 +814,7 @@
       put("rounds", "");
       put("status", "Reading match…");
       try {
-        const {path, roundId} = bundle ? {path: ""} : matchPath($("path").value);
+        const {path, roundId} = bundle ? {path: ""} : matchPath();
         const doc = bundle ? (bundle.match.fields ?? bundle.match) : await get(path, signal);
         if (signal.aborted) return;
         const viewed = Object.create(null);

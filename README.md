@@ -4,14 +4,16 @@ Open the [replay viewer](https://loganblinco.github.io/HFStats_Replay/) or downl
 
 ## Load a match
 
-Paste a Firestore document path into **LBStats or XMG path**, replace the placeholder with the match GUID, and select **Load match**.
+Choose **Mod type**, **Environment** and **Server type**. Enter the exact **Interval ID** and **Match ID** (GUID), then select **Load match**. The website builds the Firestore path from those fields.
 
-| Source | Example path |
-| --- | --- |
-| LBStats | `/HFStatsLB/dev/Matches/Test/2026_12_24/{match-id}` |
-| XMG | `/HFStatsXMG/dev/Matches/Public/2026_Q4/{match-id}` |
+| Mod type | Environment | Server type | Example interval ID |
+| --- | --- | --- | --- |
+| Linebattle | Dev | Test | `2026_12_24` |
+| XMG | Live (v2) | Public | `2026_Q4` |
 
-Use the exact server, period and environment from the document. Live uploads use `v2` in place of `dev`. To jump to a round, append `/Rounds/{round-id}`. A trailing `/Data/History` or `/Data/Positions` works too.
+Linebattle uses `HFStatsLB` and XMG uses `HFStatsXMG`. Dev maps to `dev` and Live maps to `v2`. The available server types follow the selected mod.
+
+You can also paste a match path such as `/HFStatsXMG/dev/Matches/Public/2026_Q4/{match-id}` into **Match ID** to fill the fields. To jump to a round, append `/Rounds/{round-id}`. A trailing `/Data/History` or `/Data/Positions` works too.
 
 The viewer reads the match's ordered `roundIds`, then requests **History** and **Positions** separately for each selected round. Reads use anonymous GET requests to the xmgranking Firestore project. Access depends on network and Firestore rules. No credentials are needed for the demos.
 
