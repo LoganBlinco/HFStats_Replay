@@ -23,6 +23,9 @@ After loading a match on the site, copy the address bar URL to share it. Use `?m
 The viewer reads the match's ordered `roundIds`, then requests **History** and **Positions** separately for each selected round. Reads use anonymous GET requests to the xmgranking Firestore project. Access depends on network and Firestore rules. No credentials are needed for the demos.
 
 - Play, scrub or jump between kills. Switch the event filter to see arena results and other events.
+- Kills show team colours, regiment tags, classes, bots and weapons when recorded. Hover a kill for identity and position details.
+- The HUD counts recorded spawns, deaths and departures at playback time. History v2 omits disconnects, so a player who leaves alive may still count. After combat begins, a lone survivor triggers a clutch or duel indicator.
+- The header shows the uploaded match total. The round score advances on faction results. Open preceding rounds if the score is unknown. The final round can also use the match tally. A single History file plays as a standalone round.
 - Movement uses recorded X/Z samples. Smooth playback interpolates between samples. Dashed kill markers estimate the victim location using prior samples.
 - Older XMG uploads may have only History. The viewer still shows available events and scores and labels spawn-only locations. Missing movement cannot be recovered.
 - **Save viewed rounds** exports the match and the rounds opened so far. Open all rounds first for a complete export. **Open JSON** also accepts a single Firestore History document or its fields. This shows one round with spawn locations, without movement tracks or match totals. Use **Open JSON** for offline playback. Exports can contain player names and identifiers. Keep real exports private.

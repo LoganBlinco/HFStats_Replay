@@ -60,6 +60,64 @@ class Replay(unittest.TestCase):
         p.click("#back")
         self.assertTrue(p.evaluate("time===5 && round.visible.length===12"))
 
+    def test_live_round_score(self):
+        p = self.page
+        for selector in ("#arena", "#demo"):
+            p.click(selector)
+            expect(p.locator("#liveScore")).to_have_text("0 : 0")
+            p.evaluate("seek(round.end)")
+            expect(p.locator("#liveScore")).to_have_text("1 : 0")
+            p.click("#rounds button:last-child")
+            expect(p.locator("#liveScore")).to_have_text("1 : 0")
+            p.evaluate("seek(round.end)")
+            expect(p.locator("#liveScore")).to_have_text("1 : 1")
+            p.evaluate("seek(round.start)")
+            expect(p.locator("#liveScore")).to_have_text("1 : 0")
+            p.click("#location")
+
+    def test_kill_details_and_clutch_rewind(self):
+        def event(kind, time, fields):
+            return struct.pack("<Bf", kind, time) + fields
+
+        def string(value):
+            return bytes([1, len(value)]) + value.encode()
+
+        def spawn(slot, team, role, time=0):
+            return event(7, time, bytes([slot * 2]) + string("unit" + str(slot)) +
+                         bytes([0, 0, team * 2, role * 2, 0, 0, 0, 0, 0]))
+
+        events = [
+            event(5, 0, bytes([2, 0, 0]) + string("unit1") + bytes([0]) +
+                  string("Scout") + string("[A]") + bytes([0, 0, 0, 0])),
+            spawn(1, 1, 6), spawn(2, 1, 1), spawn(3, 2, 16), spawn(4, 2, 11),
+            event(8, 2, bytes([6, 4])),
+            event(9, 2, bytes([2, 6, 4]) + string("Sword_Claymore") + bytes([0])),
+            event(8, 3, bytes([4, 4])),
+            spawn(1, 2, 10, 4), spawn(2, 1, 1, 4), spawn(3, 2, 16, 4),
+        ]
+        history = {"version": {"integerValue": "2"}, "attackingFaction": {"stringValue": "British"},
+                   "defendingFaction": {"stringValue": "French"},
+                   "events": {"bytesValue": base64.b64encode(bytes([len(events)]) + b"".join(events)).decode()}}
+        p = self.page
+        p.set_input_files("#file", {"name": "round.json", "mimeType": "application/json",
+                                    "buffer": json.dumps(history).encode()})
+        expect(p.locator("#feed")).to_contain_text("[A] Scout · Infantry Officer")
+        expect(p.locator("#feed")).to_contain_text("Sword Claymore")
+        expect(p.locator("#feed")).to_contain_text("Guard")
+        expect(p.locator("#aliveA")).to_have_text("2 alive")
+        p.click("#next")
+        expect(p.locator("#aliveD")).to_have_text("1 alive")
+        expect(p.locator("#situation")).to_contain_text("1 vs 2")
+        p.evaluate("seek(3)")
+        expect(p.locator("#situation")).to_contain_text("Duel")
+        p.evaluate("seek(4)")
+        expect(p.locator("#aliveD")).to_have_text("3 alive")
+        p.select_option("#filter", index=1)
+        expect(p.locator("#feed .combatant").first).to_contain_text("Infantry Officer")
+        p.evaluate("seek(0)")
+        expect(p.locator("#aliveD")).to_have_text("2 alive")
+        expect(p.locator("#situation")).to_be_hidden()
+
     def test_demos_and_export(self):
         p = self.page
         for name, selector in [("LBStats", "#demo"), ("XMG", "#arena")]:
@@ -250,6 +308,8 @@ class Replay(unittest.TestCase):
                                     "buffer": json.dumps(data).encode()})
         expect(p.locator("#warnings")).to_contain_text("events unavailable")
         self.assertTrue(p.evaluate("round.sampled && !round.hasEvents"))
+        expect(p.locator("#aliveA")).to_have_text("— alive")
+        expect(p.locator("#situation")).to_be_hidden()
         p.click("#rounds button:last-child")
         self.playback()
 
