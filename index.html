@@ -586,9 +586,10 @@
       }
       function event() {
         let type = byte(),
-          t = float(),
-          e = { type, t };
-        if (t < 0 || (!v3 && type === 13)) throw Error();
+          elapsed = float();
+        // XMG can record joins and spawns one clock tick before round zero.
+        if (elapsed < -1e-6 || (!v3 && type === 13)) throw Error();
+        const t = Math.max(0, elapsed), e = { type, t };
         switch (type) {
           case 1:
             bool();
@@ -835,21 +836,48 @@
       return {mod, env, server, interval, id, roundId};
     }
     let requestedRound;
+    function applyMatch(data) {
+      $("mod").value = data.mod;
+      updateServers();
+      $("environment").value = data.env;
+      $("server").value = data.server;
+      manualInterval();
+      updateInterval();
+      $("interval").value = data.interval;
+      $("matchId").value = data.id;
+      requestedRound = data.roundId;
+    }
+    function openMatchLink() {
+      const query = new URLSearchParams(window.location.search);
+      const id = query.get("match") ?? query.get("guid");
+      if (id === null) return;
+      try {
+        const mod = query.get("mod") ?? "LB";
+        const collection = mod === "XMG" || mod === "LB" ? "HFStats" + mod : mod;
+        const env = query.get("env") ?? $("environment").value;
+        const server = query.get("server") ?? $("server").value;
+        const interval = query.get("interval");
+        const roundId = query.get("round");
+        if (!guid.test(id) || (roundId !== null && !guid.test(roundId)))
+          throw Error("Enter a valid match and optional round GUID.");
+        const data = parsePath([collection, env, "Matches", server, interval ?? "today", id].join("/"));
+        applyMatch({...data, roundId: roundId?.toLowerCase()});
+        if (interval === null) {
+          useToday = true;
+          updateInterval();
+        }
+        load();
+      } catch (error) {
+        put("status", error.message);
+      }
+    }
     $("source").oninput = (event) => {
       requestedRound = undefined;
       put("status", "");
       if (event.target !== $("matchId") || !event.target.value.includes("/")) return;
       try {
         const data = parsePath(event.target.value);
-        $("mod").value = data.mod;
-        updateServers();
-        $("environment").value = data.env;
-        $("server").value = data.server;
-        manualInterval();
-        updateInterval();
-        $("interval").value = data.interval;
-        $("matchId").value = data.id;
-        requestedRound = data.roundId;
+        applyMatch(data);
       } catch (error) {
         put("status", error.message);
       }
@@ -877,8 +905,15 @@
       try {
         if (file.size > 100000000) throw Error("Choose a file smaller than 100 MB.");
         const data = JSON.parse(await file.text());
-        if (!data?.match || !data.rounds) throw Error("Expected a replay JSON with match and rounds.");
-        load(data, file.name);
+        if (data?.match && data.rounds) return load(data, file.name);
+        const history = data?.fields ?? data;
+        if (!history?.events?.bytesValue || !history.version?.integerValue)
+          throw Error("Expected a replay export or a round History document.");
+        const id = data.name?.match?.(/\/Rounds\/([^/]+)\/Data\/History$/)?.[1] ?? crypto.randomUUID();
+        load({
+          match: {serverName: history.serverName, roundIds: {arrayValue: {values: [{stringValue: id}]}}},
+          rounds: {[id]: {History: history}},
+        }, file.name);
       } catch (err) {
         put("status", "Unable to open file. " + err.message);
       }
@@ -899,6 +934,16 @@
         const {path, roundId} = bundle ? {path: ""} : matchPath();
         const doc = bundle ? (bundle.match.fields ?? bundle.match) : await get(path, signal);
         if (signal.aborted) return;
+        if (/^https?:$/.test(window.location.protocol)) {
+          const url = new URL(window.location.href);
+          url.search = "";
+          if (!bundle) {
+            const [mod, env, , server, interval, match] = path.split("/").map(decodeURIComponent);
+            url.search = new URLSearchParams({match, mod: mod.slice(7), env, server, interval});
+            if (roundId) url.searchParams.set("round", roundId);
+          }
+          window.history.replaceState(null, "", url);
+        }
         const viewed = Object.create(null);
         $("save").onclick = () => {
           const data = JSON.stringify({match: doc, rounds: viewed});
@@ -1503,5 +1548,6 @@
       pause();
       seek(round.events.find((e) => e.type === 9 && e.t > time)?.t ?? round.end);
     };
+    openMatchLink();
   </script>
 </html>

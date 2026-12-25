@@ -1,5 +1,7 @@
 """Offline Chromium smoke tests for the self-contained replay viewer."""
+import base64
 import json
+import struct
 from pathlib import Path
 import shutil
 import unittest
@@ -99,6 +101,36 @@ class Replay(unittest.TestCase):
         self.assertCountEqual(self.requests, [("GET", url) for url in
                               (root, prefix+"History", prefix+"Positions")])
 
+    def open_link(self, query):
+        self.page.route("https://viewer.test/**", lambda route: route.fulfill(
+            content_type="text/html", body=(ROOT / "index.html").read_bytes()))
+        self.page.goto("https://viewer.test/?" + query)
+
+    def test_match_link(self):
+        data = example("XMG")
+        rid, record = list(data["rounds"].items())[1]
+        root = BASE + "HFStatsXMG/dev/Matches/Public/2026_Q4/" + MATCH
+        prefix = root + "/Rounds/" + rid + "/Data/"
+        self.docs = {root: data["match"], prefix+"History": record["History"],
+                     prefix+"Positions": record["Positions"]}
+        self.open_link(f"match={MATCH}&mod=XMG&interval=2026_Q4&round={rid}")
+        expect(self.page.locator("#player")).to_be_visible()
+        expect(self.page.locator("#rounds .active")).to_have_text("Round 2")
+        self.assertCountEqual(self.requests, [("GET", url) for url in self.docs])
+        self.page.reload()
+        expect(self.page.locator("#rounds .active")).to_have_text("Round 2")
+
+    def test_guid_defaults(self):
+        self.open_link("guid=" + MATCH)
+        expect(self.page.locator("#status")).not_to_have_text("Reading match?")
+        interval = self.page.input_value("#interval")
+        self.assertEqual(self.requests, [("GET", BASE + f"HFStatsLB/dev/Matches/Public/{interval}/{MATCH}")])
+
+    def test_invalid_link(self):
+        self.open_link("match=invalid")
+        expect(self.page.locator("#status")).to_contain_text("GUID")
+        self.assertFalse(self.requests)
+
     def test_lb_daily(self):
         self.load("LBStats", "HFStatsLB/dev/Matches/Test/2026_12_24/")
         self.playback()
@@ -172,6 +204,33 @@ class Replay(unittest.TestCase):
         expect(self.page.locator("#warnings")).to_contain_text("Spawn locations only")
         self.page.click("#next")
         self.assertTrue(self.page.evaluate("time===6 && !round.sampled"))
+
+    def test_single_history_with_clock_rounding(self):
+        rid, record = next(iter(example("XMG")["rounds"].items()))
+        history = record["History"]
+        events = bytearray(base64.b64decode(history["events"]["bytesValue"]))
+        # One-byte count and first spawn tag precede its float timestamp.
+        struct.pack_into("<f", events, 2, -1e-7)
+        history["events"]["bytesValue"] = base64.b64encode(events).decode()
+        doc = {"name": f"matches/test/Rounds/{rid}/Data/History", "fields": history}
+        p = self.page
+        p.set_input_files("#file", {"name": "History.json", "mimeType": "application/json",
+                                    "buffer": json.dumps(doc).encode()})
+        expect(p.locator("#warnings")).to_contain_text("Spawn locations only")
+        self.assertTrue(p.evaluate("round.start === 0 && round.events[0].spawn.t === 0"))
+        p.click("#next")
+        self.assertEqual(p.evaluate("time"), 6)
+        self.assertFalse(self.requests)
+
+    def test_negative_event_time_rejected(self):
+        data = example("XMG")
+        history = next(iter(data["rounds"].values()))["History"]
+        events = bytearray(base64.b64decode(history["events"]["bytesValue"]))
+        struct.pack_into("<f", events, 2, -1)
+        history["events"]["bytesValue"] = base64.b64encode(events).decode()
+        self.page.set_input_files("#file", {"name": "bad.json", "mimeType": "application/json",
+                                            "buffer": json.dumps(data).encode()})
+        expect(self.page.locator("#warnings")).to_contain_text("events unavailable")
 
     def test_import_v3(self):
         p = self.page

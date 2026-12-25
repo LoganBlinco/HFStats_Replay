@@ -18,12 +18,14 @@ Linebattle uses `HFStatsLB` and XMG uses `HFStatsXMG`. Dev maps to `dev` and Liv
 
 You can also paste a match path such as `/HFStatsXMG/dev/Matches/Public/2026_Q4/{match-id}` into **Match ID** to fill the fields. To jump to a round, append `/Rounds/{round-id}`. A trailing `/Data/History` or `/Data/Positions` works too.
 
+After loading a match on the site, copy the address bar URL to share it. Use `?match=<GUID>&mod=XMG&env=dev&server=Public&interval=2026_Q4` and optionally append `&round=<round-GUID>`. A bare `?match=<GUID>` or `?guid=<GUID>` uses Linebattle (`LB`), Dev, Public and the current month. Include the interval for a durable link.
+
 The viewer reads the match's ordered `roundIds`, then requests **History** and **Positions** separately for each selected round. Reads use anonymous GET requests to the xmgranking Firestore project. Access depends on network and Firestore rules. No credentials are needed for the demos.
 
 - Play, scrub or jump between kills. Switch the event filter to see arena results and other events.
 - Movement uses recorded X/Z samples. Smooth playback interpolates between samples. Dashed kill markers estimate the victim location using prior samples.
 - Older XMG uploads may have only History. The viewer still shows available events and scores and labels spawn-only locations. Missing movement cannot be recovered.
-- **Save viewed rounds** exports the match and the rounds opened so far. Open all rounds first for a complete export. Use **Open JSON** for offline playback. Exports can contain player names and identifiers. Keep real exports private.
+- **Save viewed rounds** exports the match and the rounds opened so far. Open all rounds first for a complete export. **Open JSON** also accepts a single Firestore History document or its fields. This shows one round with spawn locations, without movement tracks or match totals. Use **Open JSON** for offline playback. Exports can contain player names and identifiers. Keep real exports private.
 
 ## Compatibility and tests
 
