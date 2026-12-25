@@ -462,7 +462,14 @@
       <div id="player" hidden>
         <div class="grid">
           <div class="box">
-            <h2 id="map"></h2>
+            <div class="row" style="justify-content:space-between">
+              <h2 id="map"></h2>
+              <select id="mapView" aria-label="Replay background" hidden>
+                <option value="action">Local map ? Fit action</option>
+                <option value="full">Local map ? Full terrain</option>
+                <option value="grid">Grid only</option>
+              </select>
+            </div>
             <p class="sub" id="teams"></p>
             <section class="hud" aria-label="Round status">
               <div class="side"><span id="attack"></span><strong id="aliveA"></strong></div>
@@ -1296,7 +1303,9 @@
         cz: bounds ? (z0 + z1) / 2 : 0,
         scale: bounds && (x1 > x0 || z1 > z0) ? Math.min(940 / (x1 - x0), 440 / (z1 - z0)) : 1,
       };
+      round.action = {cx: round.cx, cz: round.cz, scale: round.scale};
       round.grid = makeGrid(round);
+      loadTerrain(round, history.mapName?.stringValue);
       $("player").hidden = false;
       $("seek").max = round.duration;
       $("seek").disabled = $("play").disabled = !round.duration;
@@ -1472,6 +1481,49 @@
       if (q) return [500 + (q.x - round.cx) * round.scale, 272 - (q.z - round.cz) * round.scale];
     }
     $("motion").onchange = () => draw();
+    // The local packaging tool replaces this single empty catalogue.
+    const terrainCatalog = /* MAPDATA */ {};
+    function loadTerrain(target, name) {
+      $("mapView").hidden = true;
+      const key = String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (!Object.hasOwn(terrainCatalog, key)) return;
+      const entry = terrainCatalog[key];
+      const image = new Image();
+      image.onload = () => {
+        if (target !== round) return;
+        target.terrain = {...entry, image};
+        $("mapView").hidden = false;
+        applyMapView();
+      };
+      image.src = entry.src;
+    }
+    function applyMapView() {
+      const t = round.terrain;
+      if (!t) return;
+      const mode = $("mapView").value;
+      Object.assign(round, round.action);
+      if (mode === "grid") {
+        round.grid = makeGrid(round);
+      } else {
+        if (mode === "full" || !round.bounds) {
+          round.cx = t.x + t.width / 2;
+          round.cz = t.z + t.depth / 2;
+          round.scale = Math.min(998 / t.width, 542 / t.depth);
+        }
+        const layer = document.createElement("canvas");
+        layer.width = 1000;
+        layer.height = 545;
+        const ctx = layer.getContext("2d");
+        // The render origin is southwest. Canvas pixels start at northwest.
+        const [left, top] = eventPoint({x: t.x, z: t.z + t.depth});
+        ctx.drawImage(t.image, left, top, t.width * round.scale, t.depth * round.scale);
+        ctx.fillStyle = "rgba(6,14,22,.18)";
+        ctx.fillRect(0,0,layer.width,layer.height);
+        round.grid = layer;
+      }
+      draw();
+    }
+    $("mapView").onchange = applyMapView;
     function makeGrid({ bounds, cx, cz, scale }) {
       if (!bounds) return null;
       const grid = document.createElement("canvas");
@@ -1548,6 +1600,13 @@
         c.fill();
         if (round.tracks.length <= 30) {
           c.font = "17px system-ui";
+          if (round.terrain && $("mapView").value !== "grid") {
+            c.save();
+            c.lineWidth = 3;
+            c.strokeStyle = "#09131b";
+            c.strokeText(tr.a.name.slice(0, 16), Math.min(840, x + 10), y - 8);
+            c.restore();
+          }
           c.fillText(tr.a.name.slice(0, 16), Math.min(840, x + 10), y - 8);
         }
       }
@@ -1669,6 +1728,7 @@
       pause();
       seek(round.events.find((e) => e.type === 9 && e.t > time)?.t ?? round.end);
     };
-    openMatchLink();
+    if (Object.keys(terrainCatalog).length && !location.search) $("demo").click();
+    else openMatchLink();
   </script>
 </html>

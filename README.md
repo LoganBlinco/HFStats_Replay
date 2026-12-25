@@ -45,3 +45,9 @@ python Tests/test_replay.py -v
 ## Hosting
 
 In GitHub Pages settings, select **Deploy from a branch**, choose **main** and **/ (root)**, then save. The site uses the standalone HTML file directly. Keep private match exports out of the repository.
+
+## Local terrain backgrounds
+
+The MapData packaging script can embed rendered JPEGs and their world bounds in a private copy of this viewer. Open that copy directly to start the synthetic LBStats demo. Expand the match source to switch demos or open an offline replay JSON. The map name comes from each round's History. Matching ignores spaces, punctuation and case. Unknown maps retain the original grid.
+
+Fit action keeps the usual player framing. Full terrain shows the entire image. Both use the same X/Z projection as movement and events, with north at the top. The demo movements are synthetic. Map images stay out of exported match JSON.

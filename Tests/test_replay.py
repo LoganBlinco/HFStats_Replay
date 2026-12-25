@@ -60,6 +60,27 @@ class Replay(unittest.TestCase):
         p.click("#back")
         self.assertTrue(p.evaluate("time===5 && round.visible.length===12"))
 
+    def test_local_map(self):
+        image = "data:image/svg+xml," + (
+            "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'>"
+            "<rect width='8' height='8' fill='red'/></svg>")
+        catalog = {"fausbergforest": dict(src=image, x=-363, z=-311, width=700, depth=700)}
+        html = (ROOT / "index.html").read_text(encoding="utf8")
+        p = self.page
+        p.goto("about:blank")
+        p.set_content(html.replace("/* MAPDATA */ {}", json.dumps(catalog)))
+        expect(p.locator("#mapView")).to_be_visible()
+        self.playback()
+        p.select_option("#mapView", "full")
+        self.assertEqual(p.evaluate("[eventPoint({x:-363,z:389}), eventPoint({x:337,z:-311})]"),
+                         [[229, 1], [771, 543]])
+        self.assertTrue(p.evaluate("round.grid.getContext('2d').getImageData(500,272,1,1).data[0]>190"))
+        p.select_option("#mapView", "grid")
+        self.assertTrue(p.evaluate("time===5 && round.scale===round.action.scale"))
+        p.select_option("#mapView", "action")
+        self.assertTrue(p.evaluate("time===5 && round.visible.length===12"))
+        self.assertFalse(self.requests)
+
     def test_live_round_score(self):
         p = self.page
         for selector in ("#arena", "#demo"):
