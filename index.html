@@ -3,8 +3,10 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; connect-src https://firestore.googleapis.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    content="default-src 'none'; img-src data:; connect-src https://firestore.googleapis.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
   /><title>HFStats • Match replay</title>
+  <link rel="icon" type="image/svg+xml" sizes="any"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23151c27'/%3E%3Cpath fill='%23f2cb84' d='M4 5h5v4h4V5h6v4h4V5h5v11q0 8-12 14Q4 24 4 16Z'/%3E%3Cpath fill='%23151c27' d='M13 11l9 6-9 6Z'/%3E%3C/svg%3E" />
   <style>
     * {
       box-sizing: border-box;
@@ -32,6 +34,20 @@
       padding: 12px 3%;
       background: #151c27;
       border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+    }
+    header b {
+      padding-left: 12px;
+      border-left: 1px solid #465267;
+    }
+    @media (max-width: 400px) {
+      header b {font-size: 13px; padding-left: 7px}
+      header small {font-size: 10px; letter-spacing: .6px}
+      .brand {gap: 5px}
     }
     strong {
       font: 800 21px Georgia;
@@ -367,7 +383,14 @@
     @media(max-width:850px){#save{margin:0}#source button{flex:auto}}
   </style>
   <header>
-    <strong><span>HF</span>Stats</strong>
+    <div class="brand">
+      <svg width="36" height="40" viewBox="0 0 36 40" aria-hidden="true">
+        <path fill="#f2cb84" d="M1 2h7v5h6V2h8v5h6V2h7v15c0 10-7 16-17 22C8 33 1 27 1 17Z"/>
+        <path fill="#151c27" d="M4 11h2v6c0 7 5 12 12 16 7-4 12-9 12-16v-6h2v6c0 8-5 13-14 18C9 30 4 25 4 17Z"/>
+        <path fill="#151c27" d="M14 12l13 8-13 8Z"/>
+      </svg>
+      <strong><span>HF</span>Stats</strong>
+    </div>
     <b>Match replay</b>
     <small style="margin-left: auto">Read only</small>
   </header>
