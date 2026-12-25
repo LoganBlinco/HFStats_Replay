@@ -464,11 +464,17 @@
           <div class="box">
             <div class="row" style="justify-content:space-between">
               <h2 id="map"></h2>
+              <div class="row">
+              <select id="mapStyle" aria-label="Map style" hidden>
+                <option value="satellite">Satellite</option>
+                <option value="tactical">Tactical</option>
+              </select>
               <select id="mapView" aria-label="Replay background" hidden>
-                <option value="action">Local map ? Fit action</option>
-                <option value="full">Local map ? Full terrain</option>
+                <option value="action">Fit action</option>
+                <option value="full">Full terrain</option>
                 <option value="grid">Grid only</option>
               </select>
+              </div>
             </div>
             <p class="sub" id="teams"></p>
             <section class="hud" aria-label="Round status">
@@ -1509,36 +1515,61 @@
       if (!url.href.startsWith(root.href)) return null;
       url.searchParams.set("v", entry.sha256);
       const meta = await mapJson(url);
-      const image = meta.images.satellite;
-      const src = new URL(image.file, url);
-      if (!src.href.startsWith(root.href) || meta.id !== id || meta.projection.north !== "+z" ||
+      if (meta.id !== id || meta.projection.north !== "+z" ||
           meta.projection.horizontalAxis !== "x" || meta.projection.verticalAxis !== "z" ||
           meta.projection.type !== "orthographic" || meta.projection.units !== "metres") return null;
       const {minX:x, minZ:z, maxX, maxZ} = meta.projection.bounds;
       if (![x,z,maxX,maxZ].every(Number.isFinite) || maxX<=x || maxZ<=z) return null;
-      src.searchParams.set("v", image.sha256);
-      return {x,z,width:maxX-x,depth:maxZ-z,src:src.href,pixels:image};
+      const views = {};
+      for (const style of ["satellite", "tactical"]) {
+        const pixels = meta.images[style];
+        if (!pixels) continue;
+        const src = new URL(pixels.file, url);
+        if (!src.href.startsWith(root.href)) return null;
+        src.searchParams.set("v", pixels.sha256);
+        views[style] = {src:src.href, pixels};
+      }
+      return {x,z,width:maxX-x,depth:maxZ-z,views};
     }
     async function loadTerrain(target, name) {
-      $("mapView").hidden = true;
+      $("mapView").hidden = $("mapStyle").hidden = true;
       // Missing submodules and unsupported maps leave the existing grid in place.
       const entry = await localTerrain(mapKey(name)).catch(() => null);
-      if (!entry || target !== round) return;
-      const image = new Image();
-      image.onload = () => {
-        if (target !== round) return;
-        if (entry.pixels && (image.naturalWidth !== entry.pixels.width ||
-            image.naturalHeight !== entry.pixels.height)) return;
-        target.terrain = {...entry, image};
-        $("mapView").hidden = false;
-        applyMapView();
-      };
-      image.src = entry.src;
+      if (entry && target === round) await showTerrain(target, entry);
     }
+    function terrainImage({src, pixels}) {
+      return new Promise(resolve => {
+        const image = new Image();
+        image.onload = () => resolve(pixels && (image.naturalWidth !== pixels.width ||
+          image.naturalHeight !== pixels.height) ? null : image);
+        image.onerror = () => resolve(null);
+        image.src = src;
+      });
+    }
+    const mapStyle = entry => entry.views[$("mapStyle").value] ? $("mapStyle").value : "satellite";
+    // Each style downloads on first use. The current background stays up meanwhile.
+    async function showTerrain(target, entry) {
+      const style = mapStyle(entry), view = entry.views[style];
+      if (!view) return;
+      view.image ??= await terrainImage(view);
+      if (target !== round || style !== mapStyle(entry)) return;
+      if (!view.image) {
+        if (style === "satellite") return;
+        $("mapStyle").value = "satellite";
+        return showTerrain(target, entry);
+      }
+      target.terrain = {...entry, image: view.image};
+      $("mapView").hidden = false;
+      applyMapView();
+    }
+    $("mapStyle").onchange = () => {
+      if (round.terrain) showTerrain(round, round.terrain);
+    };
     function applyMapView() {
       const t = round.terrain;
       if (!t) return;
       const mode = $("mapView").value;
+      $("mapStyle").hidden = mode === "grid" || !t.views.tactical;
       Object.assign(round, round.action);
       if (mode === "grid") {
         round.grid = makeGrid(round);
@@ -1606,6 +1637,8 @@
       if (round.grid) c.drawImage(round.grid, 0, 0);
       let show = 0;
       const smooth = $("motion").value === "smooth";
+      // Outline markers and text over imagery, which can be light or dark.
+      const mapped = round.terrain && $("mapView").value !== "grid";
       round.visible = [];
       for (let tr of round.tracks) {
         const states = tr.a.transitions;
@@ -1636,9 +1669,13 @@
         c.beginPath();
         c.arc(x, y, 7, 0, Math.PI * 2);
         c.fill();
+        if (mapped) {
+          c.strokeStyle = "#09131b";
+          c.stroke();
+        }
         if (round.tracks.length <= 30) {
           c.font = "17px system-ui";
-          if (round.terrain && $("mapView").value !== "grid") {
+          if (mapped) {
             c.save();
             c.lineWidth = 3;
             c.strokeStyle = "#09131b";
@@ -1702,15 +1739,17 @@
         );
       c.fillStyle = "#ced8e5";
       c.font = "18px system-ui";
-      c.fillText(
-        show
-          ? "X / Z   ·   " + show + (!round.sampled ? " spawn locations" : smooth ? " positions · Smooth" : " positions · Recorded")
-          : round.tracks.length
-            ? "No active positions at this time"
-            : "No position samples",
-        20,
-        30,
-      );
+      const caption = show
+        ? "X / Z   ·   " + show + (!round.sampled ? " spawn locations" : smooth ? " positions · Smooth" : " positions · Recorded")
+        : round.tracks.length
+          ? "No active positions at this time"
+          : "No position samples";
+      if (mapped) {
+        c.lineWidth = 4;
+        c.strokeStyle = "#09131b";
+        c.strokeText(caption, 20, 30);
+      }
+      c.fillText(caption, 20, 30);
     }
     $("field").onpointermove = $("field").onpointerdown = (e) => {
       const r = $("field").getBoundingClientRect(),

@@ -61,10 +61,11 @@ class Replay(unittest.TestCase):
         self.assertTrue(p.evaluate("time===5 && round.visible.length===12"))
 
     def test_local_map(self):
-        image = "data:image/svg+xml," + (
+        views = {style: dict(src="data:image/svg+xml,"
             "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'>"
-            "<rect width='8' height='8' fill='red'/></svg>")
-        catalog = {"fausbergforest": dict(src=image, x=-363, z=-311, width=700, depth=700)}
+            f"<rect width='8' height='8' fill='{color}'/></svg>")
+            for style, color in (("satellite", "red"), ("tactical", "blue"))}
+        catalog = {"fausbergforest": dict(views=views, x=-363, z=-311, width=700, depth=700)}
         html = (ROOT / "index.html").read_text(encoding="utf8")
         p = self.page
         p.goto("about:blank")
@@ -75,17 +76,49 @@ class Replay(unittest.TestCase):
         self.assertEqual(p.evaluate("[eventPoint({x:-363,z:389}), eventPoint({x:337,z:-311})]"),
                          [[229, 1], [771, 543]])
         self.assertTrue(p.evaluate("round.grid.getContext('2d').getImageData(500,272,1,1).data[0]>190"))
+        p.select_option("#mapStyle", "tactical")
+        p.wait_for_function("round.grid.getContext('2d').getImageData(500,272,1,1).data[2]>190")
+        self.assertTrue(p.evaluate("time===5 && eventPoint({x:-363,z:389})[0]===229"))
+        # The chosen style carries over to the next round.
+        p.click("#rounds button:last-child")
+        p.wait_for_function("round.terrain && round.grid.getContext('2d').getImageData(500,272,1,1).data[2]>190")
+        p.click("#rounds button:first-child")
+        p.wait_for_function("round.terrain")
+        p.evaluate("seek(5)")
+        p.select_option("#mapStyle", "satellite")
+        p.wait_for_function("round.grid.getContext('2d').getImageData(500,272,1,1).data[0]>190")
         p.select_option("#mapView", "grid")
+        expect(p.locator("#mapStyle")).to_be_hidden()
         self.assertTrue(p.evaluate("time===5 && round.scale===round.action.scale"))
         p.select_option("#mapView", "action")
         self.assertTrue(p.evaluate("time===5 && round.visible.length===12"))
         self.assertFalse(self.requests)
 
+    def test_map_style_fallback(self):
+        svg = ("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'>"
+               "<rect width='8' height='8' fill='red'/></svg>")
+        html = (ROOT / "index.html").read_text(encoding="utf8")
+        p = self.page
+        for tactical in (None, dict(src="data:image/webp;base64,AAAA")):
+            views = dict(satellite=dict(src=svg), **({"tactical": tactical} if tactical else {}))
+            catalog = {"fausbergforest": dict(views=views, x=-363, z=-311, width=700, depth=700)}
+            p.goto("about:blank")
+            p.set_content(html.replace("/* MAPDATA */ {}", json.dumps(catalog)))
+            expect(p.locator("#mapView")).to_be_visible()
+            if tactical:
+                p.select_option("#mapStyle", "tactical")
+                expect(p.locator("#mapStyle")).to_have_value("satellite")
+            else:
+                expect(p.locator("#mapStyle")).to_be_hidden()
+            self.playback()
+
     @unittest.skipUnless((ROOT / "HFStatsMaps/manifest.json").exists(), "Maps submodule unavailable")
     def test_submodule(self):
         p = self.page
+        served = []
         def serve_path(route):
             from urllib.parse import urlparse
+            served.append(route.request.url)
             path = urlparse(route.request.url).path.removeprefix("/replay/")
             route.fulfill(path=ROOT / path)
         p.route("https://example.test/replay/**", serve_path)
@@ -98,6 +131,13 @@ class Replay(unittest.TestCase):
         self.assertEqual(p.evaluate("eventPoint({x:-13,z:39})"),[500,272])
         self.assertTrue(p.evaluate("localTerrain('palisadearena').then(t => t.width===400)"))
         self.assertIsNone(p.evaluate("localTerrain('unknown')"))
+        self.assertFalse([url for url in served if "tactical" in url])
+        satellite = p.evaluate("round.terrain.image.src")
+        p.select_option("#mapStyle", "tactical")
+        p.wait_for_function("src => round.terrain.image.src !== src", arg=satellite)
+        self.assertIn("/maps/FausbergForest/tactical.webp?v=", p.evaluate("round.terrain.image.src"))
+        self.assertEqual(p.evaluate("[round.terrain.image.naturalWidth, ...eventPoint({x:-13,z:39})]"),
+                         [2048, 500, 272])
 
     def test_live_round_score(self):
         p = self.page
