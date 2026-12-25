@@ -4,12 +4,15 @@ Open the [replay viewer](https://loganblinco.github.io/HFStats_Replay/) or downl
 
 ## Load a match
 
-Choose **Mod type**, **Environment** and **Server type**. Enter the exact **Interval ID** and **Match ID** (GUID), then select **Load match**. The website builds the Firestore path from those fields.
+Choose **Mod type**, **Environment** and **Server type**. Pick the date, paste the **Match ID** (GUID) and select **Load match**. The viewer generates the interval ID and builds the Firestore path locally.
 
-| Mod type | Environment | Server type | Example interval ID |
+| Mod | Server type | Date to use | Interval for 24 December 2026 |
 | --- | --- | --- | --- |
-| Linebattle | Dev | Test | `2026_12_24` |
-| XMG | Live (v2) | Public | `2026_Q4` |
+| Linebattle | Test | Server local date | `2026_12_24` |
+| Linebattle | All others | Server local date | `2026_12` |
+| XMG | All | Match start date in UTC | `2026_Q4` |
+
+**Today** uses your device’s local date for Linebattle and UTC for XMG. If your timezone differs from the Linebattle server’s, check the date near midnight. League servers can use a custom interval name. Type it directly into **Interval ID**. Editing the ID or pasting a path switches to manual mode and preserves that ID until you choose a date or select **Today**.
 
 Linebattle uses `HFStatsLB` and XMG uses `HFStatsXMG`. Dev maps to `dev` and Live maps to `v2`. The available server types follow the selected mod.
 

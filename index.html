@@ -334,16 +334,20 @@
         font-size: 32px;
       }
     }
-    #source {display:grid; grid-template-columns:1fr 1fr 1.35fr 1.2fr 2.6fr}
-    #source label {min-width:0}
+    #source {display:grid; grid-template-columns:1.25fr 1fr 2fr}
+    #source label, #dateGroup {min-width:0}
     #source input, #source select {width:100%; height:42px; font-size:15px}
-    #source .row {grid-column:1/-1}
-    @media(max-width:1050px) {
+    #source > .row {grid-column:1/-1}
+    #dateGroup {display:flex; align-items:end; gap:6px}
+    #dateGroup label {flex:1}
+    #matchDate {color-scheme:dark}
+    #intervalMode {color:var(--gold)}
+    @media(max-width:950px) {
       #source {grid-template-columns:repeat(2,minmax(0,1fr))}
-      #source label:last-of-type {grid-column:1/-1}
+      #source > label:nth-child(3), #source > label:last-of-type {grid-column:1/-1}
     }
-    @media(max-width:480px) {
-      #source label:nth-child(n+3) {grid-column:1/-1}
+    @media(max-width:560px) {
+      #source > label:nth-child(n+3), #dateGroup {grid-column:1/-1}
     }
     #settings {padding:16px}
     #settings .row {gap:10px}
@@ -386,7 +390,13 @@
         <label>Server type
           <select id="server" required></select>
         </label>
-        <label>Interval ID
+        <div id="dateGroup">
+          <label><span id="dateLabel">Server date</span>
+            <input type="date" id="matchDate" min="0001-01-01" max="9999-12-31" />
+          </label>
+          <button type="button" id="today">Today</button>
+        </div>
+        <label><span>Interval ID · <span id="intervalMode"></span></span>
           <input id="interval" required spellcheck="false" autocomplete="off" />
         </label>
         <label>Match ID
@@ -400,7 +410,7 @@
           <button type="button" id="arena">XMG demo</button>
         </div>
       </form>
-      <p class="sub">Use the interval recorded by the server. You can also paste a full Firestore path into Match ID to fill the fields.</p>
+      <p class="sub"><span id="dateHint"></span> Edit the interval for custom IDs, or paste a full path into Match ID.</p>
       <div id="status" role="status"></div>
     </details>
     <div id="match" hidden>
@@ -732,10 +742,57 @@
       const previous = server.value;
       server.replaceChildren(...servers[mod].map(name => new Option(name, name)));
       if (servers[mod].includes(previous)) server.value = previous;
-      $("interval").placeholder = mod === "HFStatsLB" ? "2026_12_24" : "2026_Q4";
+    }
+
+    // XMG uses the UTC match start. Linebattle uses the server's local clock,
+    // so the browser's local date is only a starting suggestion.
+    let useToday = true;
+    function updateInterval() {
+      const xmg = $("mod").value === "HFStatsXMG";
+      const daily = !xmg && $("server").value === "Test";
+      const date = $("matchDate");
+      put("dateLabel", xmg ? "Match start (UTC)" : "Server date");
+      put("dateHint", xmg ? "Use the UTC date when the match started." :
+        "Use the server’s local date. Today uses your device’s clock.");
+      if (useToday) {
+        const now = new Date();
+        const local = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+        date.value = xmg ? now.toISOString().slice(0, 10) :
+          local.map(n => String(n).padStart(2, "0")).join("-");
+      }
+      if (!date.value) {
+        put("intervalMode", "Manual");
+        return;
+      }
+      const [year, month, day] = date.value.split("-");
+      const monthly = year + "_" + month;
+      $("interval").value = xmg ? year + "_Q" + Math.ceil(Number(month) / 3)
+        : daily ? monthly + "_" + day : monthly;
+      put("intervalMode", xmg ? "Quarterly" : daily ? "Daily" : "Monthly");
+    }
+    function manualInterval() {
+      useToday = false;
+      $("matchDate").value = "";
+      put("intervalMode", "Manual");
     }
     updateServers();
-    $("mod").onchange = updateServers;
+    updateInterval();
+    $("mod").onchange = () => {
+      updateServers();
+      updateInterval();
+    };
+    $("server").onchange = updateInterval;
+    $("matchDate").oninput = () => {
+      useToday = false;
+      updateInterval();
+    };
+    $("interval").oninput = manualInterval;
+    $("today").onclick = () => {
+      requestedRound = undefined;
+      put("status", "");
+      useToday = true;
+      updateInterval();
+    };
 
     function parsePath(value) {
       let parts = value.trim().replace(/^\/+|\/+$/g, "").split("/");
@@ -765,6 +822,8 @@
         updateServers();
         $("environment").value = data.env;
         $("server").value = data.server;
+        manualInterval();
+        updateInterval();
         $("interval").value = data.interval;
         $("matchId").value = data.id;
         requestedRound = data.roundId;

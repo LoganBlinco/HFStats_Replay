@@ -27,7 +27,7 @@ class Replay(unittest.TestCase):
         cls.pw.stop()
 
     def setUp(self):
-        self.page = p = self.browser.new_page()
+        self.page = p = self.browser.new_page(timezone_id="Australia/Brisbane")
         self.errors = []
         self.requests = []
         self.docs = {}
@@ -91,7 +91,8 @@ class Replay(unittest.TestCase):
             p.select_option("#mod", label="Linebattle" if name == "LBStats" else "XMG")
             p.select_option("#environment", label="Dev" if env == "dev" else "Live (v2)")
             p.select_option("#server", label=server)
-            p.fill("#interval", " " + interval + " ")
+            p.fill("#matchDate", "2026-12-24")
+            expect(p.locator("#interval")).to_have_value(interval)
             p.fill("#matchId", " " + MATCH + " ")
         p.click("#source .primary")
         expect(p.locator("#player")).to_be_visible()
@@ -107,8 +108,44 @@ class Replay(unittest.TestCase):
         self.playback()
 
     def test_live_linebattle(self):
-        self.load("LBStats", "HFStatsLB/v2/Matches/Naval/2026_12_24/")
+        self.load("LBStats", "HFStatsLB/v2/Matches/Naval/2026_12/")
         self.playback()
+
+    def test_today_uses_utc_for_xmg(self):
+        p = self.page
+        p.clock.set_fixed_time("2026-12-31T18:00:00Z")
+        p.click("#today")
+        expect(p.locator("#interval")).to_have_value("2027_01")
+        p.select_option("#server", "Test")
+        expect(p.locator("#interval")).to_have_value("2027_01_01")
+        p.select_option("#mod", "HFStatsXMG")
+        expect(p.locator("#matchDate")).to_have_value("2026-12-31")
+        expect(p.locator("#interval")).to_have_value("2026_Q4")
+
+    def test_quarter_boundaries(self):
+        p = self.page
+        p.select_option("#mod", "HFStatsXMG")
+        for date, quarter in [("2028-02-29", 1), ("2028-03-31", 1), ("2028-04-01", 2),
+                              ("2028-07-01", 3), ("2028-10-01", 4)]:
+            p.fill("#matchDate", date)
+            expect(p.locator("#interval")).to_have_value(f"2028_Q{quarter}")
+        p.select_option("#mod", "HFStatsLB")
+        expect(p.locator("#interval")).to_have_value("2028_10")
+        self.assertFalse(self.requests)
+
+    def test_custom_interval(self):
+        p = self.page
+        p.select_option("#server", "EULeague1")
+        p.fill("#interval", "Cup One")
+        p.select_option("#server", "EULeague2")
+        expect(p.locator("#matchDate")).to_have_value("")
+        expect(p.locator("#interval")).to_have_value("Cup One")
+        p.fill("#matchId", MATCH)
+        p.click("#source .primary")
+        expect(p.locator("#status")).to_contain_text("Document missing")
+        self.assertEqual(self.requests, [("GET", BASE + "HFStatsLB/dev/Matches/EULeague2/Cup%20One/" + MATCH)])
+        p.fill("#matchDate", "2026-05-02")
+        expect(p.locator("#interval")).to_have_value("2026_05")
 
     def test_server_options(self):
         p = self.page
