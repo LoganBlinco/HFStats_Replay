@@ -51,3 +51,9 @@ In GitHub Pages settings, select **Deploy from a branch**, choose **main** and *
 The MapData packaging script can embed rendered JPEGs and their world bounds in a private copy of this viewer. Open that copy directly to start the synthetic LBStats demo. Expand the match source to switch demos or open an offline replay JSON. The map name comes from each round's History. Matching ignores spaces, punctuation and case. Unknown maps retain the original grid.
 
 Fit action keeps the usual player framing. Full terrain shows the entire image. Both use the same X/Z projection as movement and events, with north at the top. The demo movements are synthetic. Map images stay out of exported match JSON.
+
+## HFStatsMaps submodule
+
+For an HTTP(S) deployment, initialize the pinned data with `git submodule update --init --recursive`. Include the HFStatsMaps folder beside index.html in the served files. The viewer fetches the manifest, matching metadata and satellite WebP on demand from the same origin. Missing data falls back to the grid. Opening index.html directly skips HTTP fetching. Use MapData's replay.py to build a portable offline copy with embedded WebPs.
+
+The relative submodule remote assumes HFStatsMaps is hosted alongside HFStats_Replay. Publish the pinned map commit first. For a private submodule, ensure the build environment can read it and that the deployment is permitted to serve the resulting images.

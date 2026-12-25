@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; img-src data:; connect-src https://firestore.googleapis.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    content="default-src 'none'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
   /><title>HFStats • Match replay</title>
   <link rel="icon" type="image/svg+xml" sizes="any"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23151c27'/%3E%3Cpath fill='%23f2cb84' d='M4 5h5v4h4V5h6v4h4V5h5v11q0 8-12 14Q4 24 4 16Z'/%3E%3Cpath fill='%23151c27' d='M13 11l9 6-9 6Z'/%3E%3C/svg%3E" />
@@ -1483,14 +1483,52 @@
     $("motion").onchange = () => draw();
     // The local packaging tool replaces this single empty catalogue.
     const terrainCatalog = /* MAPDATA */ {};
-    function loadTerrain(target, name) {
+    const mapKey = name => String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    let manifestRequest;
+    async function mapJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw Error("Missing local map data");
+      const data = await response.json();
+      if (data.schemaVersion !== 1) throw Error("Unsupported map schema");
+      return data;
+    }
+    async function localTerrain(key) {
+      if (Object.hasOwn(terrainCatalog, key)) return terrainCatalog[key];
+      if (!key || !/^https?:$/.test(window.location.protocol)) return null;
+      const root = new URL("./HFStatsMaps/", window.location.href);
+      manifestRequest ??= mapJson(new URL("manifest.json", root)).catch(err => {
+        manifestRequest = null;
+        throw err;
+      });
+      const catalog = await manifestRequest;
+      const match = Object.entries(catalog.maps).find(([id, m]) =>
+        [id, m.name, ...(m.aliases || [])].some(alias => mapKey(alias) === key));
+      if (!match) return null;
+      const [id, entry] = match;
+      const url = new URL(entry.metadata, root);
+      if (!url.href.startsWith(root.href)) return null;
+      url.searchParams.set("v", entry.sha256);
+      const meta = await mapJson(url);
+      const image = meta.images.satellite;
+      const src = new URL(image.file, url);
+      if (!src.href.startsWith(root.href) || meta.id !== id || meta.projection.north !== "+z" ||
+          meta.projection.horizontalAxis !== "x" || meta.projection.verticalAxis !== "z" ||
+          meta.projection.type !== "orthographic" || meta.projection.units !== "metres") return null;
+      const {minX:x, minZ:z, maxX, maxZ} = meta.projection.bounds;
+      if (![x,z,maxX,maxZ].every(Number.isFinite) || maxX<=x || maxZ<=z) return null;
+      src.searchParams.set("v", image.sha256);
+      return {x,z,width:maxX-x,depth:maxZ-z,src:src.href,pixels:image};
+    }
+    async function loadTerrain(target, name) {
       $("mapView").hidden = true;
-      const key = String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-      if (!Object.hasOwn(terrainCatalog, key)) return;
-      const entry = terrainCatalog[key];
+      // Missing submodules and unsupported maps leave the existing grid in place.
+      const entry = await localTerrain(mapKey(name)).catch(() => null);
+      if (!entry || target !== round) return;
       const image = new Image();
       image.onload = () => {
         if (target !== round) return;
+        if (entry.pixels && (image.naturalWidth !== entry.pixels.width ||
+            image.naturalHeight !== entry.pixels.height)) return;
         target.terrain = {...entry, image};
         $("mapView").hidden = false;
         applyMapView();

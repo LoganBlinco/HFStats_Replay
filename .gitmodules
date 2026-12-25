@@ -1,0 +1,3 @@
+[submodule "HFStatsMaps"]
+	path = HFStatsMaps
+	url = ../HFStatsMaps.git

@@ -81,6 +81,24 @@ class Replay(unittest.TestCase):
         self.assertTrue(p.evaluate("time===5 && round.visible.length===12"))
         self.assertFalse(self.requests)
 
+    @unittest.skipUnless((ROOT / "HFStatsMaps/manifest.json").exists(), "Maps submodule unavailable")
+    def test_submodule(self):
+        p = self.page
+        def serve_path(route):
+            from urllib.parse import urlparse
+            path = urlparse(route.request.url).path.removeprefix("/replay/")
+            route.fulfill(path=ROOT / path)
+        p.route("https://example.test/replay/**", serve_path)
+        p.goto("https://example.test/replay/index.html")
+        p.click("#demo")
+        expect(p.locator("#mapView")).to_be_visible()
+        self.playback()
+        self.assertEqual(p.evaluate("round.terrain.image.naturalWidth"),2048)
+        p.select_option("#mapView","full")
+        self.assertEqual(p.evaluate("eventPoint({x:-13,z:39})"),[500,272])
+        self.assertTrue(p.evaluate("localTerrain('palisadearena').then(t => t.width===400)"))
+        self.assertIsNone(p.evaluate("localTerrain('unknown')"))
+
     def test_live_round_score(self):
         p = self.page
         for selector in ("#arena", "#demo"):
