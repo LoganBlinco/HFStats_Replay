@@ -1,0 +1,37 @@
+# HFStats Replay
+
+Open the [replay viewer](https://loganblinco.github.io/HFStats_Replay/) or download the raw [index.html](index.html) and open it locally. The HTML contains the entire viewer and two synthetic matches. Select **LBStats demo** or **XMG demo** to play offline without installing anything.
+
+## Load a match
+
+Paste a Firestore document path into **LBStats or XMG path**, replace the placeholder with the match GUID, and select **Load match**.
+
+| Source | Example path |
+| --- | --- |
+| LBStats | `/HFStatsLB/dev/Matches/Test/2026_12_24/{match-id}` |
+| XMG | `/HFStatsXMG/dev/Matches/Public/2026_Q4/{match-id}` |
+
+Use the exact server, period and environment from the document. Live uploads use `v2` in place of `dev`. To jump to a round, append `/Rounds/{round-id}`. A trailing `/Data/History` or `/Data/Positions` works too.
+
+The viewer reads the match's ordered `roundIds`, then requests **History** and **Positions** separately for each selected round. Reads use anonymous GET requests to the xmgranking Firestore project. Access depends on network and Firestore rules. No credentials are needed for the demos.
+
+- Play, scrub or jump between kills. Switch the event filter to see arena results and other events.
+- Movement uses recorded X/Z samples. Smooth playback interpolates between samples. Dashed kill markers estimate the victim location using prior samples.
+- Older XMG uploads may have only History. The viewer still shows available events and scores and labels spawn-only locations. Missing movement cannot be recovered.
+- **Save viewed rounds** exports the match and the rounds opened so far. Open all rounds first for a complete export. Use **Open JSON** for offline playback. Exports can contain player names and identifiers. Keep real exports private.
+
+## Compatibility and tests
+
+LBStats 1.10.2 and XMG 2.3.0 share HFStats_Core `f010cc89bc1d226f3daf19e3bc6b8da4b1748cb0`. Both use History v2 and unversioned Positions. [Examples](Examples) contains synthetic Firestore field maps encoded with the C# codecs. The HTML viewer also accepts the separate v3 example with XYZ data.
+
+Run the browser checks from the repository root with Python 3 and Playwright. The suite intercepts network requests and checks the requested document paths, playback, damaged data, missing positions, import and export. It also checks the embedded demos against their JSON files.
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python Tests/test_replay.py -v
+```
+
+## Hosting
+
+In GitHub Pages settings, select **Deploy from a branch**, choose **main** and **/ (root)**, then save. The site uses the standalone HTML file directly. Keep private match exports out of the repository.

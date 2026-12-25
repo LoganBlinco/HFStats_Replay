@@ -1,0 +1,1352 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; connect-src https://firestore.googleapis.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+  /><title>HFStats • Match replay</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0d1119;
+      color: #e5e9ef;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      --gold: #f2cb84;
+      --muted: #a5b2c7;
+      --line: #303a49;
+    }
+    header,
+    nav,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      padding: 12px 3%;
+      background: #151c27;
+      border-bottom: 1px solid var(--line);
+    }
+    strong {
+      font: 800 21px Georgia;
+      color: var(--gold);
+    }
+    strong span {
+      color: white;
+    }
+    a {
+      color: var(--gold);
+    }
+    header a {
+      margin-left: auto;
+      text-decoration: none;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      background: #202b3b;
+      border: 1px solid #39485c;
+      color: white;
+      border-radius: 6px;
+      padding: 8px 12px;
+      min-width: 0;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover {
+      border-color: var(--gold);
+    }
+    button.active,
+    .primary {
+      background: var(--gold);
+      color: #151923;
+      font-weight: 650;
+    }
+    nav button {
+      background: none;
+      border: 0;
+      color: #bdc6d6;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    main {
+      max-width: 1440px;
+      margin: auto;
+      padding: 24px 3%;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0 0 12px;
+    }
+    h1 {
+      font: 32px Georgia;
+    }
+    h2 {
+      font-size: 21px;
+    }
+    h3 {
+      font-size: 16px;
+    }
+    small,
+    .sub,
+    .eyebrow {
+      color: var(--muted);
+    }
+    .eyebrow,
+    small {
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .box,
+    article {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #161e2a;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    form label {
+      display: grid;
+      gap: 6px;
+      font-size: 13px;
+      color: #bac6d8;
+    }
+    form.row {
+      align-items: end;
+    }
+    #status,
+    #warnings {
+      color: var(--gold);
+      margin-top: 10px;
+      overflow-wrap: anywhere;
+    }
+    #rounds {
+      margin: 16px 0;
+    }
+    #score {
+      font: bold 40px Georgia;
+      letter-spacing: 4px;
+      color: var(--gold);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
+      gap: 16px;
+    }
+    .grid > * {
+      min-width: 0;
+    }
+    canvas {
+      width: 100%;
+      display: block;
+      border-radius: 6px;
+      background: #111820;
+    }
+    #seek,
+    progress {
+      width: 100%;
+      accent-color: var(--gold);
+      padding: 0;
+      margin: 16px 0;
+    }
+    .scroll {
+      max-height: 440px;
+      overflow: auto;
+    }
+    #feed button {
+      width: 100%;
+      border: none;
+      background: none;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+      color: #a5b2c7;
+      overflow-wrap: anywhere;
+    }
+    #feed button.seen {
+      color: #fff;
+    }
+    #feed button.current {
+      background: #373329;
+      color: var(--gold);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    td,
+    th {
+      border-bottom: 1px solid var(--line);
+      padding: 9px;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    th {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 850px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      header {
+        gap: 5px;
+      }
+      nav {
+        order: 3;
+        width: 100%;
+        gap: 0;
+      }
+      nav button {
+        font-size: 13px;
+        padding: 7px;
+      }
+      form label {
+        width: 100%;
+      }
+      .box {
+        padding: 12px;
+      }
+      .scroll {
+        max-height: 290px;
+      }
+    }
+    summary {
+      overflow-wrap: anywhere;
+      cursor: pointer;
+      color: var(--gold);
+      font-size: 14px;
+    }
+    details[open] summary {
+      margin-bottom: 12px;
+    }
+    details.box {
+      padding: 10px 16px;
+    }
+    #match > .row:first-child {
+      gap: 22px;
+    }
+    #title {
+      margin: 0;
+    }
+    #rounds {
+      margin: 10px 0 14px;
+    }
+    #viewer {
+      padding-top: 14px;
+    }
+    #viewer .grid {
+      grid-template-columns: minmax(0, 2fr) minmax(290px, 1fr);
+    }
+    #field {
+      height: min(45vh, 480px);
+      width: 100%;
+      object-fit: contain;
+      background: radial-gradient(ellipse at center, #20303b, #0d151e);
+    }
+    #legend {
+      min-height: 22px;
+      font-size: 13px;
+      color: #c4d3de;
+      margin: 8px 0;
+    }
+    #seek {
+      margin: 5px 0 12px;
+    }
+    #feed {
+      max-height: min(54vh, 575px);
+    }
+    .grid .box {
+      padding: 14px;
+    }
+    #map,
+    #teams {
+      display: inline-block;
+      margin-right: 10px;
+    }
+    #clock {
+      font-variant-numeric: tabular-nums;
+    }
+    #rows tr:hover {
+      background: #223144;
+    }
+    #eventsBar {
+      width: 100%;
+      height: 14px;
+      background: transparent;
+    }
+    #status {
+      font-size: 13px;
+    }
+    #source label:first-child {
+      min-width: 0;
+    }
+    #score {
+      border-right: 1px solid var(--line);
+      padding-right: 20px;
+    }
+    #feed button {
+      font-variant-numeric: tabular-nums;
+    }
+    #feed button:hover {
+      background: #263649;
+    }
+    @media (max-width: 850px) {
+      #viewer .grid {
+        grid-template-columns: 1fr;
+      }
+      #field {
+        height: auto;
+      }
+      #feed {
+        max-height: 270px;
+      }
+      #viewer button,
+      #viewer select {
+        padding: 7px 9px;
+      }
+      .row {
+        gap: 7px;
+      }
+      #match > .row:first-child {
+        gap: 10px;
+      }
+      #score {
+        padding-right: 10px;
+        font-size: 32px;
+      }
+    }
+    #path {width:100%;font:14px/1.65 monospace}
+    #source label {flex:1 1 540px; min-width:0}
+    #settings {padding:16px}
+    #settings .row {gap:10px}
+    #settings .sub {margin:10px 0 0;font-size:13px}
+    #status:empty {display:none}
+    #match {overflow-wrap:anywhere}
+    #source button {min-height:42px}
+    #save {margin-left:auto;font-size:13px}
+    #warnings:empty {display:none}
+    #settings:not([open]) {padding:8px 12px;margin-bottom:10px}
+    #rounds button {padding:6px 12px}
+    #field {height:min(40vh,480px)}
+    #feed {position:relative}
+    #format {font-size:13px;color:var(--muted)}
+    #rows td {white-space:nowrap}
+    #rows td:first-child {white-space:normal}
+    @media(max-width:850px){#source label{flex-basis:100%}#save{margin:0}#source button{flex:auto}}
+  </style>
+  <header>
+    <strong><span>HF</span>Stats</strong>
+    <b>Match replay</b>
+    <small style="margin-left: auto">Read only</small>
+  </header>
+  <main id="viewer">
+    <details id="settings" class="box" open>
+      <summary id="location">Match source · Public Firestore</summary>
+      <form id="source" class="row">
+        <label>LBStats or XMG path
+          <input id="path" required spellcheck="false" autocomplete="off"
+            placeholder="/HFStatsLB/dev/Matches/Test/2026_12_24/{match-id}" />
+        </label>
+        <button class="primary">Load match</button>
+        <button type="button" id="open">Open JSON</button>
+        <input type="file" id="file" accept=".json,application/json" hidden />
+        <button type="button" id="demo">LBStats demo</button>
+        <button type="button" id="arena">XMG demo</button>
+      </form>
+      <p class="sub">Paste an HFStatsLB or HFStatsXMG path to a match, round, History or Positions document. Public reads only. Open a saved JSON file for offline playback.</p>
+      <div id="status" role="status"></div>
+    </details>
+    <div id="match" hidden>
+      <div class="row">
+        <div id="score"></div>
+        <div>
+          <h2 id="title"></h2>
+          <div class="sub" id="meta"></div>
+          <span id="format"></span>
+        </div>
+        <button id="save" title="Save the match and rounds opened so far, including player identifiers">Save viewed rounds as JSON</button>
+      </div>
+      <div id="rounds" class="row"></div>
+      <p id="warnings" role="status"></p>
+      <div id="player" hidden>
+        <div class="grid">
+          <div class="box">
+            <h2 id="map"></h2>
+            <p class="sub" id="teams"></p>
+            <canvas
+              width="1000"
+              height="545"
+              id="field"
+              aria-label="Player positions on an X and Z grid"
+            ></canvas>
+            <div id="legend"></div>
+            <canvas id="eventsBar" width="1200" height="14" aria-label="Kill timestamps"></canvas
+            ><input type="range" step=".001" min="0" value="0" id="seek" aria-label="Replay time" />
+            <div class="row">
+              <button id="play" class="primary">▶ Play</button><output id="clock"></output
+              ><select id="speed" aria-label="Speed">
+                <option>0.5×</option>
+                <option selected>1×</option>
+                <option>2×</option>
+                <option>4×</option>
+                <option>8×</option>
+                <option>16×</option></select
+              ><select id="motion" aria-label="Player movement">
+                <option value="smooth">Smooth</option>
+                <option value="raw">Recorded</option>
+              </select><button id="back">−1s</button><button id="forward">+1s</button><button id="prev">‹ Kill</button><button id="next">Kill ›</button>
+            </div>
+          </div>
+          <div class="box">
+            <div class="row">
+              <h2>Event feed</h2>
+              <select id="filter" aria-label="Filter events">
+                <option>Kills</option>
+                <option>All events</option>
+              </select>
+            </div>
+            <div class="scroll" id="feed"></div>
+          </div>
+        </div>
+        <div class="box">
+          <h2>Scoreboard</h2>
+          <p class="sub">
+            Running counts follow events. A kill and its matching death count once. Team kills are separate. Final values come from
+            the uploaded scoreboard.
+          </p>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  <th>Kills so far</th>
+                  <th>Deaths so far</th>
+                  <th>Team kills</th>
+                  <th>Final K</th>
+                  <th>Final D</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      put = (id, t) => ($(id).textContent = t);
+    function decode(value, kind, version) {
+      if (typeof value?.bytesValue !== "string" || value.bytesValue.length > 1400000) throw Error();
+      const v3 = version === 3;
+      const bytes = Uint8Array.from(atob(value.bytesValue), (c) => c.charCodeAt(0)),
+        view = new DataView(bytes.buffer),
+        utf = new TextDecoder("utf-8", { fatal: true });
+      let p = 0;
+      function byte() {
+        return view.getUint8(p++);
+      }
+      function bool() {
+        let x = byte();
+        if (x > 1) throw Error();
+        return !!x;
+      }
+      function uint() {
+        let n = 0;
+        for (let i = 0; i < 5; i++) {
+          let b = byte();
+          if (i === 4 && b > 15) throw Error();
+          n += (b & 127) * 128 ** i;
+          if (b < 128) return n;
+        }
+        throw Error();
+      }
+      function ulong() {
+        let n = 0n;
+        for (let i = 0; i < 10; i++) {
+          let b = byte();
+          if (i === 9 && b > 1) throw Error();
+          n |= BigInt(b & 127) << BigInt(i * 7);
+          if (b < 128) return String(n);
+        }
+        throw Error();
+      }
+      function int() {
+        let n = uint();
+        return (n >>> 1) ^ -(n & 1);
+      }
+      function float() {
+        let n = view.getFloat32(p, true);
+        p += 4;
+        if (!Number.isFinite(n)) throw Error();
+        return n;
+      }
+      function str() {
+        let start = uint(),
+          s = p;
+        p += start;
+        if (p > bytes.length) throw Error();
+        return utf.decode(bytes.subarray(s, p));
+      }
+      function opt() {
+        return bool() ? str() : null;
+      }
+      function list(fn) {
+        let n = uint();
+        if (n > bytes.length - p) throw Error();
+        let a = [];
+        while (n--) a.push(fn());
+        return a;
+      }
+      function participant() {
+        return v3 ? { id: int(), steam: ulong(), key: opt() } : { id: int() };
+      }
+      function position(t) {
+        return bool() ? { t, x: float(), y: float(), z: float() } : null;
+      }
+      function event() {
+        let type = byte(),
+          t = float(),
+          e = { type, t };
+        if (t < 0 || (!v3 && type === 13)) throw Error();
+        switch (type) {
+          case 1:
+            bool();
+            break;
+          case 2:
+            int();
+            int();
+            break;
+          case 3:
+          case 6:
+          case 13:
+            Object.assign(e, participant());
+            break;
+          case 4:
+            e.arenaRound = int();
+            e.attackers = bool();
+            e.winner = int();
+            e.loser = int();
+            break;
+          case 5:
+            e.id = int();
+            int();
+            e.steam = ulong();
+            e.key = opt();
+            bool();
+            e.name = opt();
+            opt();
+            opt();
+            int();
+            e.name = opt() || e.name;
+            opt();
+            break;
+          case 7:
+            Object.assign(e, participant());
+            if (!v3) e.key = opt();
+            opt();
+            int();
+            e.team = int();
+            int();
+            int();
+            bool();
+            list(opt);
+            list(opt);
+            e.spawn = position(t);
+            break;
+          case 8:
+            Object.assign(e, participant());
+            int();
+            break;
+          case 9:
+            Object.assign(e, participant());
+            e.victim = participant();
+            int();
+            opt();
+            e.tk = bool();
+            if (v3) {
+              e.killerPosition = position(t);
+              e.victimPosition = position(t);
+            }
+            break;
+          case 10:
+            Object.assign(e, participant());
+            bool();
+            break;
+          case 11:
+            opt();
+            opt();
+            opt();
+            float();
+            Object.assign(e, participant());
+            break;
+          case 12:
+            opt();
+            opt();
+            opt();
+            int();
+            int();
+            int();
+            break;
+          default:
+            throw Error();
+        }
+        return e;
+      }
+      function board() {
+        let key = opt(),
+          steam = ulong(),
+          name = str(),
+          team = int();
+        int();
+        int();
+        let k = int() + int() + int(),
+          d = int();
+        int();
+        return { key, steam, name, team, k, d };
+      }
+      function track() {
+        let steam = str(),
+          key = str(),
+          t = 0,
+          x = 0,
+          y = 0,
+          z = 0;
+        return {
+          steam,
+          key,
+          points: list(() => {
+            t += uint();
+            x += int();
+            if (v3) y += int();
+            z += int();
+            return { t: t / 10, x: x / 10, y: y / 10, z: z / 10 };
+          }),
+        };
+      }
+      let result = list({ events: event, scoreboard: board, positions: track }[kind]);
+      if (p !== bytes.length) throw Error();
+      return result;
+    }
+    const base = "https://firestore.googleapis.com/v1/projects/xmgranking/databases/(default)/documents/";
+    let request,
+      selection = 0,
+      round,
+      playing = false,
+      lastTime,
+      time = 0,
+      frame,
+      rendered = -1;
+    function segment(s) {
+      if (!s || s === "." || s === ".." || /[\\/]/.test(s)) throw Error("Invalid document path");
+      return encodeURIComponent(s);
+    }
+    async function get(path, signal) {
+      const res = await fetch(base + path, {
+        cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        redirect: "error",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(18000)]),
+      });
+      if (!res.ok)
+        throw Error(
+          res.status === 404
+            ? "Document missing. Check the collection, server, period and ID."
+            : res.status === 403
+              ? "Public read denied."
+              : "Firestore HTTP " + res.status,
+        );
+      const doc = await res.json();
+      if (!doc.fields) throw Error("No document fields");
+      return doc.fields;
+    }
+    function message(e) {
+      return e.name === "TypeError" ? "Cannot reach Firestore. Check network and browser access." : e.message;
+    }
+    function button(parent, label, click) {
+      let b = document.createElement("button");
+      b.textContent = label;
+      b.onclick = click;
+      $(parent).append(b);
+      return b;
+    }
+    const demos = {"LBStats":{"match":{"attackerRoundWins":{"integerValue":"1"},"defenderRoundWins":{"integerValue":"1"},"isComplete":{"booleanValue":true},"roundIds":{"arrayValue":{"values":[{"stringValue":"aaaaaaaa-0000-0000-0000-000000000001"},{"stringValue":"aaaaaaaa-0000-0000-0000-000000000002"}]}},"serverName":{"stringValue":"LBStats \u00b7 Training match"}},"rounds":{"aaaaaaaa-0000-0000-0000-000000000001":{"History":{"version":{"integerValue":"2"},"attackingFaction":{"stringValue":"Britain"},"defendingFaction":{"stringValue":"France"},"mapName":{"stringValue":"Fausberg Forest"},"gameplayMode":{"stringValue":"Army Battlefield"},"events":{"bytesValue":"IAcAAAAAAAEGQXJjaGVyAAAAAAAAAAABAAC+wgAAgEBNp4jCBwAAAAACAQRCZWxsAAACAAAAAAABa6PPQgAAkEAQz7/BBwAAAAAEAQZDYXJ0ZXIAAAAAAAAAAAEyCcXCAACgQMjOgsIHAAAAAAYBBURveWxlAAACAAAAAAABFSuvQgAAsEC8KwLCBwAAAAAIAQVFbGxpcwAAAAAAAAAAATcMscIAAMBAGmx8wgcAAAAACgEFRmluY2gAAAIAAAAAAAFBqsdCAADQQEnTeMEHAAAAAAwBBUdyYW50AAAAAAAAAAABxM7OwgAA4EAHWCfCBwAAAAAOAQVIZWF0aAAAAgAAAAAAAR4Ku0IAAPBAdVCPQAcAAAAAEAEGSXJ2aW5nAAAAAAAAAAAB6gKswgAAAEGOsvHBBwAAAAASAQVKb25lcwAAAgAAAAAAAevIuUIAAAhBvkYKPwcAAAAAFAEES2VycgAAAAAAAAAAAaROzsIAABBBWsYSwgcAAAAAFgEFTGV3aXMAAAIAAAAAAAFYuMhCAAAYQTkAREEKkMI1QBAACnA9ikASAAoAALhAAAAKmpm5QBQACQAAwEAAAgABAAAIAADAQAIACsT16EAWAAoAABxBBgAJAAAgQQYIAAEAAAgAACBBCAAKAABcQQQACQAAYEEEBgABAAAIAABgQQYACgAAjkEOAAkAAJBBDgwAAQAACAAAkEEMAAoAAK5BEAAJAACwQRAKAAEAAAgAALBBCgACAADwQQAA"},"scoreboard":{"bytesValue":"DAEGQXJjaGVyAQZBcmNoZXIAAgAAAgAAAAEEQmVsbAIEQmVsbAICAAAAAAIAAQZDYXJ0ZXIDBkNhcnRlcgACAAACAAAAAQVEb3lsZQQFRG95bGUCAgAAAgACAAEFRWxsaXMFBUVsbGlzAAIAAAAAAgABBUZpbmNoBgVGaW5jaAICAAAAAAIAAQVHcmFudAcFR3JhbnQAAgAAAAACAAEFSGVhdGgIBUhlYXRoAgIAAAIAAAABBklydmluZwkGSXJ2aW5nAAIAAAIAAAABBUpvbmVzCgVKb25lcwICAAAAAAAAAQRLZXJyCwRLZXJyAAIAAAAAAAABBUxld2lzDAVMZXdpcwICAAAAAAAA"}},"Positions":{"data":{"bytesValue":"DAExBkFyY2hlch8A6w7VCgoMGAoQCgoYAAoiCwoyFQpAGwpQHQpcHQpoGQpuEQp0CQpyAgpsDApmGgpYJApKLgo6NAouOgoeOAoWNgoOMAoKKAoOHgoSEAoaBgooAwo4DwpEFQpUGwpgGwEyBEJlbGwHAJwQ3wMKOycKSzUKV0EKZUcKa0kKcUUBMwZDYXJ0ZXIfALEPmwoKchkKchUKcBEKagkKYAEKUgoKRBQKNB4KJigKGi4KEjQKDDQKCjQKEDAKFigKICAKLhYKPgwKTAAKWgkKZA8KbhUKchcKdBcKbhUKZg8KXAUKTAIKQAwKLhgBNAVEb3lsZQ8A2A2JBQpVLQpHHQo3DQopBAodFAoTIAoLLAoLLgoLMAoTKgodIAopFgo3BApHCwE1BUVsbGlzCwDpDe0JChYaCg4kCgwsCgwyChI2Cho2CiY0CjQuCkQmClIcATYFRmluY2gXAMwPtwIKFywKISoKMSQKPRgKTwwKWwUKZRMKbyUKcTEKcTsKbUUKY0UKWUUKST8KOzUKLScKHxkKEwkKDQYKCxYKCx4KESgBNwVHcmFudBMAkxDDBgpYNApkLApuIApyEgpyBgpwBwpoEQpcGwpOHwpAIwoyHwokGwoYEQoOBwoMBgoMFAoQIAoYLgE4BUhlYXRoHwDODloKbyUKaTMKXzkKUT8KRT8KMz0KJzUKGS0KER8KCxMKCwMKDQgKFRIKHxwKKyIKPSQKSSIKWRwKYxIKbQgKcQUKcxEKbSEKZSsKWzMKTTsKPz0KLz0KITcKFy8BOQZJcnZpbmcfALcN2wQKOiMKKicKHikKFCUKDh8KChEKDgUKEggKHhoKKCgKOjQKRkAKVkQKYkgKbEQKcDwKdDIKcCQKahYKXgQKUgkKRBcKNCEKJikKGisKEikKDCEKDBkKDgsKFgQCMTAFSm9uZXMfAMIOCgoLJwoLHQoPEQoZBwolBgozDgpDFgpRHApdHAppGgpvFgpxEApxBAprBQphEQpVGwpFJwo5LQopNQobNQoTNwoLMQoLKwoNIwoRFwodDQopAQo5CApHEApVGAIxMQRLZXJyHwCPEN0FCjASCj4iCk4yClw+CmZGCnBKCnJKCnJGCm46CmYuClgcCkwOCjwFCi4TCiIfChQpChAvCgotCgwpChIhChoRCigFCjQOCkQeClIuCmA6CmpGCnBKCnRKCnBIAjEyBUxld2lzHwDYD/YBCmsWCnEYCnMYCm0WCmcQCl0ICk8BCj8LCjEXCiMfChcpCg8vCgszCgszCg0xChctCiMlCi8dCj8TCk8HClsCCmUMCm8SCnEYCnEYCm0YCmMUClcOCksGCjsF"}}},"aaaaaaaa-0000-0000-0000-000000000002":{"History":{"version":{"integerValue":"2"},"attackingFaction":{"stringValue":"Britain"},"defendingFaction":{"stringValue":"France"},"mapName":{"stringValue":"Fausberg Forest"},"gameplayMode":{"stringValue":"Army Battlefield"},"events":{"bytesValue":"IAcAAAAAAAEGQXJjaGVyAAAAAAAAAAAB/A+wwgAAgEAAAIVCBwAAAAACAQRCZWxsAAACAAAAAAABX6AgwgAAkEDLWJHCBwAAAAAEAQZDYXJ0ZXIAAAAAAAAAAAG7D7/CAACgQNbsiUIHAAAAAAYBBURveWxlAAACAAAAAAABb64ywgAAsEBQPHXCBwAAAAAIAQVFbGxpcwAAAAAAAAAAAYkslMIAAMBA5t13QgcAAAAACgEFRmluY2gAAAIAAAAAAAGwLRTBAADQQPrDi8IHAAAAAAwBBUdyYW50AAAAAAAAAAAB9f1JwgAA4EDvw5BCBwAAAAAOAQVIZWF0aAAAAgAAAAAAAd56br8AAPBAe+2CwgcAAAAAEAEGSXJ2aW5nAAAAAAAAAAAByNlJwgAAAEHh0HBCBwAAAAASAQVKb25lcwAAAgAAAAAAAbM+lMAAAAhBpAyCwgcAAAAAFAEES2VycgAAAAAAAAAAAYseKcIAABBBP2qQQgcAAAAAFgEFTGV3aXMAAAIAAAAAAAGQ89hBAAAYQQqBjMIKkMI1QBAACnA9ikASAAoAALhABgAKmpm5QBQACQAAwEAGBAABAAAIAADAQAQACsT16EAWAAoAABxBAAAJAAAgQQACAAEAAAgAACBBAgAKAABcQQoACQAAYEEKCAABAAAIAABgQQgACgAAjkEQAAkAAJBBEA4AAQAACAAAkEEOAAoAAK5BEgAJAACwQRIMAAEAAAgAALBBDAACAADwQQIA"},"scoreboard":{"bytesValue":"DAEGQXJjaGVyAQZBcmNoZXIAAgAAAgAAAAEEQmVsbAIEQmVsbAICAAAAAAIAAQZDYXJ0ZXIDBkNhcnRlcgACAAAAAAIAAQVEb3lsZQQFRG95bGUCAgAAAgAAAAEFRWxsaXMFBUVsbGlzAAIAAAAAAgABBUZpbmNoBgVGaW5jaAICAAACAAAAAQVHcmFudAcFR3JhbnQAAgAAAAACAAEFSGVhdGgIBUhlYXRoAgIAAAAAAgABBklydmluZwkGSXJ2aW5nAAIAAAIAAAABBUpvbmVzCgVKb25lcwICAAACAAAAAQRLZXJyCwRLZXJyAAIAAAAAAAABBUxld2lzDAVMZXdpcwICAAAAAAAA"}},"Positions":{"data":{"bytesValue":"DAExBkFyY2hlch8A3w2yCgofBworCwozDwo1FwozIwopKwobNwoJPwoISQocSwowUQpATwpOSwpWRQpYPQpWMwpQJwpCHwowFQogDQoMCQoHBwoXBwolDQovEQozGwoxJQopMQofOQoPQwEyBEJlbGwLAKMGrQsKUSoKUzQKUT4KR0gKO0wKK1AKGVAKBU4KCkgKHEABMwZDYXJ0ZXIHAPUO5AoKAU8KDk8KHk0KMEkKPkEKRjkBNAVEb3lsZR8A/QbJCQoCPAoWMgomKAo0Hgo4FAo6Dgo0CAoqCAoaCgoGDgoNFAojHgo1KApJMgpTPApdRgpfSgpZUApPUApBTgotSgoZQgoDOgoSLgoiJAoyGgo4Ego8DAo4CAowCAE1BUVsbGlzDwDJC9gJCkYPCkYJCj4HCjYHCioLChwRCgwbCgAjCg0vChc5Ch1BCiFJCh9NChtRATYFRmluY2gfALkB9QoKJBAKEhoKAyIKGSwKMTYKQUAKU0oKXUwKYVAKX1AKV04KSUYKNz4KIzQKDSoKCiAKHBYKLhAKOAoKPggKPggKNAwKKhQKFhoKBCYKEzAKKToKPUQKT0oKWU4BNwVHcmFudBcA8QeoCwoGPQoFRQoRSwoZTwofTwofTQodRwoZQQoNNQoDLQoKIQoaFwomEQoyCQo8BwpEBwpGCwpEDwpAGQo2IQosLQoeNwE4BUhlYXRoEwARnQoKXU4KX0oKWUQKTzoKPzAKKyQKFRwKABIKEg4KJggKMggKOAoKPA4KNhgKLCAKHioKDDQKCz4BOQZJcnZpbmcfAPEHtAkKHycKFx0KCRUKBAsKFAkKJgcKNAcKQA0KSBMKTB0KTicKSDEKQDkKMkUKJEkKEk8KBE8KDU8KGUcKI0MKKTcKKS8KJyMKHRsKExEKAwsKDAcKHgcKLgkKPg8CMTAFSm9uZXMfAFuTCgoGCAoYCAomDAouEgo0GgoyJgosLgogOgoSQgoASgoRTgonUAo1UApFTApPRApVPApVMgpPKApFHgo3FAonDgoTCAoBCAoQCgoeDAoqFgouHgowKAosMgokPAIxMQRLZXJyHwDNBqQLCkohClIrClY1ClY/ClBHCkRNCjZPCiJPChBLCgNHChM9CiMzCi8rCjMfCjMVCi0PCiMJChMHCgMHChILCiQRCjgbCkYjClIvClo5ClpBClRJCkxPCjxPCixPAjEyBUxld2lzHwCeBP0KChhMCgpQCgVQChNOCiVICjNCCj84CkcuCksiCksaCkUQCj0MCjEICiEIChEKCgMSCgwYChgiCiIsCiY4CiZACiJIChxOChBQCgJQCg1MChtICis+Cjc0CkEq"}}}}},"XMG":{"match":{"attackerRoundWins":{"integerValue":"1"},"defenderRoundWins":{"integerValue":"1"},"isComplete":{"booleanValue":true},"roundIds":{"arrayValue":{"values":[{"stringValue":"aaaaaaaa-0000-0000-0000-000000000001"},{"stringValue":"aaaaaaaa-0000-0000-0000-000000000002"}]}},"serverName":{"stringValue":"XMG \u00b7 Arena practice"}},"rounds":{"aaaaaaaa-0000-0000-0000-000000000001":{"History":{"version":{"integerValue":"2"},"attackingFaction":{"stringValue":"Britain"},"defendingFaction":{"stringValue":"France"},"mapName":{"stringValue":"Fausberg Forest"},"gameplayMode":{"stringValue":"Melee Arena"},"events":{"bytesValue":"FwcAAAAAAAEGQXJjaGVyAAAAAAAAAAABAABAwQAAgEC57LDBBwAAAAACAQRCZWxsAAACAAAAAAABHAlvQQAAkEASxH/BBwAAAAAEAQZDYXJ0ZXIAAAAAAAAAAAExw1LBAACgQAjMo8EHAAAAAAYBBURveWxlAAACAAAAAAAB4XIYQQAAsEDWZJHBBwAAAAAIAQVFbGxpcwAAAAAAAAAAAed1HcEAAMBAuFWYwQcAAAAACgEFRmluY2gAAAIAAAAAAAEDxllBAADQQHSAPcEHAAAAAAwBBUdyYW50AAAAAAAAAAABCtJswQAA4ECtkDTBBwAAAAAOAQVIZWF0aAAAAgAAAAAAAfoaOEEAAPBA5wOQwAcAAAAAEAEGSXJ2aW5nAAAAAAAAAAABxgcQwQAAAEFbz9fABwAAAAASAQVKb25lcwAAAgAAAAAAAXPCNEEAAAhBG7GkwAcAAAAAFAEES2VycgAAAAAAAAAAAV98a8EAABBBcc4DwQcAAAAAFgEFTGV3aXMAAAIAAAAAAAE/llxBAAAYQUOfE78JAADAQAACAAEAAAgAAMBAAgAJAAAgQQYIAAEAAAgAACBBCAAJAABgQQQGAAEAAAgAAGBBBgAJAACQQQ4MAAEAAAgAAJBBDAAJAACwQRAKAAEAAAgAALBBCgAEAADwQQIBAAI="},"scoreboard":{"bytesValue":"DAEGQXJjaGVyAQZBcmNoZXIAAgACAAAAAAEEQmVsbAIEQmVsbAICAAAAAAIAAQZDYXJ0ZXIDBkNhcnRlcgACAAIAAAAAAQVEb3lsZQQFRG95bGUCAgACAAACAAEFRWxsaXMFBUVsbGlzAAIAAAAAAgABBUZpbmNoBgVGaW5jaAICAAAAAAIAAQVHcmFudAcFR3JhbnQAAgAAAAACAAEFSGVhdGgIBUhlYXRoAgIAAgAAAAABBklydmluZwkGSXJ2aW5nAAIAAgAAAAABBUpvbmVzCgVKb25lcwICAAAAAAAAAQRLZXJyCwRLZXJyAAIAAAAAAAABBUxld2lzDAVMZXdpcwICAAAAAAAA"}},"Positions":{"data":{"bytesValue":"DAExBkFyY2hlch8A7wG5AwoHBgoDAAoDAQoABQoGCQoKCwoQCwoUCwoYCwoaBwoaBQocAQoaAgoWBgoSCgoODAoIEAoEEAoAEAoDEAoFDgoHCgoFCAoFBAoBAAoCBQoIBQoMCQoSCwoUCwEyBEJlbGwHAKoCvwIKCQsKDQ0KERMKFRUKGRUKGRUBMwZDYXJ0ZXIfAIcCmQMKGgkKHAkKGgkKGAUKFgEKEAAKDAYKBgYKAgwKAQwKBRAKBQ4KBxAKBQwKAwwKAAgKBAQKCgIKDgEKFAUKFgcKGgkKGgkKHAkKGgkKFgcKFAMKDgEKCgIKBgYBNAVEb3lsZQ8AvgHrAgoRCwoLBwoHAQoDBAoCCAoEDgoGEAoIEgoGEgoGEAoADgoBCgoHBAoNAQE1BUVsbGlzCwDDAfsCCgMGCgUKCgcMCgUOCgUQCgEQCgIOCgYOCgwKChAGATYFRmluY2gXAJAC6wEKBBIKARAKAw4KCQoKDwYKEwIKFwUKGQkKGQ0KGxEKFxMKFxUKERMKDREKBw8KBQsKAgUKBAAKBgQKBgoKCAwKBBABNwVHcmFudBMApwLhAQoSEAoWDAoaCAocBAoaAQoaAwoYCQoUCQoQDQoKDQoEDQoCCQoDCQoFAwoFAAoHBAoFCAoBDAE4BUhlYXRoHwDmAVkKGQkKFw0KFREKDxEKCxMKBREKAQ8KAgsKBAkKCAMKBgIKBgQKBAoKAAwKAw4KBw4KDQ4KEwoKFQoKGQQKGQIKGwUKGQcKFQsKEw8KDw8KCREKAxEKAQ8KBA0BOQZJcnZpbmcfALMBhQEKCA0KBA8KAQ8KAw8KBQsKBwkKBQMKBQAKAAYKAgwKCBAKDBIKEhQKFhYKGBQKHBIKGg4KHAoKGAQKFAAKEAUKDAsKBg0KAg8KAQ8KBQ8KBQ0KBwsKBQUKAwECMTAFSm9uZXMfAOIBZQoICwoGBQoGAwoCAAoBBAoFCAoLCgoPCgoTDAoXDAoZCgobBgoZBAoZAgoVAwoRBwoLCQoHDQoBDQoADwoGDwoGDQoICwoGCQoEBQoCAQoDAgoHBAoLCAoRCgIxMQRLZXJyHwClAqMBCgYECggIChAOChQSChYWChoWChwWChoWChoQChgMChIICg4CCgoDCgQJCgALCgMPCgURCgcRCgURCgULCgEJCgIDCgYCCgwIChAMChYSChgUChoWChwYChoUAjEyBUxld2lzHwCUAgsKGQoKGQoKGwoKGQoKFwgKEwYKDQIKCwEKAwUKAQcKAgsKBg0KCA0KBg8KBg0KBAsKAAsKBQUKCQMKDwAKEwIKFQYKGQoKGwoKGwoKFwoKFwoKEQYKDQQKBwI="}}},"aaaaaaaa-0000-0000-0000-000000000002":{"History":{"version":{"integerValue":"2"},"attackingFaction":{"stringValue":"Britain"},"defendingFaction":{"stringValue":"France"},"mapName":{"stringValue":"Fausberg Forest"},"gameplayMode":{"stringValue":"Melee Arena"},"events":{"bytesValue":"FwcAAAAAAAEGQXJjaGVyAAAAAAAAAAABy+LjwQAAgEBmZgZBBwAAAAACAQRCZWxsAAACAAAAAAABBze+wQAAkEAtUyfBBwAAAAAEAQZDYXJ0ZXIAAAAAAAAAAAGG8/DBAACgQKKIE0EHAAAAAAYBBURveWxlAAACAAAAAAABelHDwQAAsEChbdXABwAAAAAIAQVFbGxpcwAAAAAAAAAAAanVsMEAAMBA3XHcQAcAAAAACgEFRmluY2gAAAIAAAAAAAG66zvBAADQQAJxGMEHAAAAAAwBBUdyYW50AAAAAAAAAAABpf5VwQAA4EA6xiVBBwAAAAAOAQVIZWF0aAAAAgAAAAAAATGhAcEAAPBAr98AwQcAAAAAEAEGSXJ2aW5nAAAAAAAAAAABivBHwQAAAEF7pMlABwAAAAASAQVKb25lcwAAAgAAAAAAAYyAB8EAAAhBOhD9wAcAAAAAFAEES2VycgAAAAAAAAAAAVxuDsEAABBBD9ckQQcAAAAAFgEFTGV3aXMAAAIAAAAAAAE60z5AAAAYQSxpGsEJAADAQAYEAAEAAAgAAMBABAAJAAAgQQACAAEAAAgAACBBAgAJAABgQQoIAAEAAAgAAGBBCAAJAACQQRAOAAEAAAgAAJBBDgAJAACwQRIMAAEAAAgAALBBDAAEAADwQQQAAgA="},"scoreboard":{"bytesValue":"DAEGQXJjaGVyAQZBcmNoZXIAAgACAAAAAAEEQmVsbAIEQmVsbAICAAAAAAIAAQZDYXJ0ZXIDBkNhcnRlcgACAAAAAAIAAQVEb3lsZQQFRG95bGUCAgACAAAAAAEFRWxsaXMFBUVsbGlzAAIAAAAAAgABBUZpbmNoBgVGaW5jaAICAAIAAAAAAQVHcmFudAcFR3JhbnQAAgAAAAACAAEFSGVhdGgIBUhlYXRoAgIAAAAAAgABBklydmluZwkGSXJ2aW5nAAIAAgAAAAABBUpvbmVzCgVKb25lcwICAAIAAAAAAQRLZXJyCwRLZXJyAAIAAAAAAAABBUxld2lzDAVMZXdpcwICAAAAAAAA"}},"Positions":{"data":{"bytesValue":"DAExBkFyY2hlch8AuQSoAQoNBgoRBAoTAgoVAQoTAwoPBQoNCwoFDQoADwoGEQoMEwoSEQoYEQoaDwoaCwoaCQoWBQoUAQoMAAoIAgoABAoFBgoJBAoPBAoTAgoTAQoTBQoPBwoNCwoJDQEyBEJlbGwLANsD0QEKFwYKGQoKFw4KExAKDxAKCxQKBRIKABQKCBAKDA4BMwZDYXJ0ZXIHANkEuAEKAxEKAhMKBhEKDhEKEA0KFgsBNAVEb3lsZR8A5wOFAQoEDAoKCgoQBAoUBAoWAQoWAQoWBQoQAwoMBQoGAQoBAQoHAgoPBgoVCgoXDAobEAobEAobFAoXEgoREgoLEgoFDgoCDAoICAoQBAoSAAoYAAoWAwoWBQoUAwE1BUVsbGlzDwC5A4oBChQCChQEChIGCg4ECgwECgYCCgABCgEDCgcHCgsLCgsNCg0PCg8TCgsRATYFRmluY2gfAOkBvQEKEAEKCAAKAgQKBQgKCwoKEw4KFxAKGxIKHRQKHRIKGRIKFRAKDQwKCQoKAAYKBgQKDAAKEgMKFgMKGAMKGAUKFAMKEgAKCgAKBAYKAQgKCwwKEQ4KFRIKGxIBNwVHcmFudBcAiwLQAQoACwoFDwoJEQoLEwoLEQoNEQoNEQoLCwoHCwoDBQoAAwoGAQoKAgoMBAoSBgoSBAoWBAoSAgoSAAoQAwoMBQoGCwE4BUhlYXRoEwChAaEBChsSCh0SChkOChcMChEICgkECgUCCgQBCgoBCg4FChQDChYFChgBChQAChICCg4ICgYKCgAMATkGSXJ2aW5nHwD5AX4KDQUKCwEKBQAKAQQKBAQKCgYKDgQKEgQKFAAKGAEKFgUKFAcKEgsKDg8KCg8KAhMKAREKBxMKCw8KDQ0KEQsKDwcKDwMKDQEKCQIKAwQKAAQKCAYKDAQKEAICMTAFSm9uZXMfAKkBnQEKBgUKCgMKEAMKEgEKFAIKFAQKEggKDgwKCg4KAhAKARQKCRIKDxQKExAKFxAKFwwKGQoKFwQKEwIKDwAKCQMKAQMKAgUKCAMKDgEKEAEKFAIKEgYKEgoKEAwCMTEES2Vych8AsQHOAQoWAwoYBQoaCQoYDQoYDwoUEQoOEwoKEQoCEQoFDwoJDQoNCQoTBQoTAwoTAAoRBAoPBAoJBAoDBgoCBAoKAAoOAAoUBQoaBwoaCQoaDwoaDwoWEQoQEwoMEQIxMgVMZXdpcx8APMEBCgwSCgYSCgIUCgUSCgcQCg0OChEMChUGChUEChUCChMBChEDCgsFCgkDCgEDCgIBCgYACgwECg4GChAMChAMCg4SCgwSCgoSCgQUCgESCgUQCgsMCg8KChEG"}}}}}};
+    const guid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+    function matchPath(value) {
+      let parts = value.trim().replace(/^\/+|\/+$/g, "").split("/");
+      let roundId;
+      if (parts.length === 10 && parts[8] === "Data" && ["History", "Positions"].includes(parts[9]))
+        parts.length = 8;
+      if (parts.length === 8 && parts[6] === "Rounds" && guid.test(parts[7])) {
+        roundId = parts[7];
+        parts.length = 6;
+      }
+      if (parts.length !== 6 || parts[2] !== "Matches" || !guid.test(parts[5]))
+        throw Error("Use /collection/environment/Matches/server/period/match-GUID");
+      return {path: parts.map(segment).join("/"), roundId};
+    }
+    $("source").onsubmit = (e) => {
+      e.preventDefault();
+      load();
+    };
+    $("demo").onclick = () => load(demos.LBStats, "LBStats demo");
+    $("arena").onclick = () => load(demos.XMG, "XMG demo");
+    $("open").onclick = () => $("file").click();
+    $("file").onchange = async () => {
+      const file = $("file").files[0];
+      if (!file) return;
+      $("file").value = "";
+      try {
+        if (file.size > 100000000) throw Error("Choose a file smaller than 100 MB.");
+        const data = JSON.parse(await file.text());
+        if (!data?.match || !data.rounds) throw Error("Expected a replay JSON with match and rounds.");
+        load(data, file.name);
+      } catch (err) {
+        put("status", "Unable to open file. " + err.message);
+      }
+    };
+    async function load(bundle = null, label = "") {
+      put("location", "Match source · " + (bundle ? label : "Public Firestore"));
+      $("settings").open = true;
+      put("format", "");
+      pause();
+      request?.abort();
+      request = new AbortController();
+      let signal = request.signal;
+      selection++;
+      $("match").hidden = $("player").hidden = true;
+      put("rounds", "");
+      put("status", "Reading match…");
+      try {
+        const {path, roundId} = bundle ? {path: ""} : matchPath($("path").value);
+        const doc = bundle ? (bundle.match.fields ?? bundle.match) : await get(path, signal);
+        if (signal.aborted) return;
+        const viewed = Object.create(null);
+        $("save").onclick = () => {
+          const data = JSON.stringify({match: doc, rounds: viewed});
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(new Blob([data], {type:"application/json"}));
+          link.download = "HFStats-" + (path.split("/").pop() || "replay") + ".json";
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+        };
+        const ids = (doc.roundIds?.arrayValue?.values || []).map((x) => x?.stringValue);
+        if (!doc.roundIds?.arrayValue) throw Error("No ordered round list in this document.");
+        put(
+          "score",
+          (doc.attackerRoundWins?.integerValue ?? "–") + " : " + (doc.defenderRoundWins?.integerValue ?? "–"),
+        );
+        put("title", doc.serverName?.stringValue || "Match history");
+        put(
+          "meta",
+          ids.length +
+            (ids.length === 1 ? " round · " : " rounds · ") +
+            (doc.isComplete?.booleanValue === true
+              ? "Completed"
+              : doc.isComplete?.booleanValue === false
+                ? "Incomplete"
+                : "Completion unknown") +
+            (doc.lastUpdated?.timestampValue ? " · " + doc.lastUpdated.timestampValue : ""),
+        );
+        put("status", "");
+        put(
+          "location",
+          "Match source  ·  " + (bundle ? label : "/" + decodeURIComponent(path)),
+        );
+        $("settings").open = false;
+        $("match").hidden = false;
+        put("warnings", ids.length ? "" : "No recorded rounds.");
+        let cache = new Map();
+        async function choose(i) {
+          pause();
+          const token = ++selection;
+          $("player").hidden = true;
+          put("warnings", "Loading round " + (i + 1) + "…");
+          [...$("rounds").children].forEach((b, j) => b.classList.toggle("active", i === j));
+          try {
+            put("format", "");
+            const id = ids[i];
+            if (!guid.test(id)) throw Error("Invalid or missing round ID");
+            async function read(kind) {
+              if (!bundle) return get(path + "/Rounds/" + segment(id) + "/Data/" + kind, signal);
+              const record = bundle.rounds[id]?.[kind];
+              if (!record) throw Error("Missing from this file");
+              return record.fields ?? record;
+            }
+            if (!cache.has(i))
+              cache.set(i, Promise.allSettled(["History", "Positions"].map(read)));
+            let [h, p] = await cache.get(i);
+            if (token !== selection) return;
+            if (h.status === "rejected" || p.status === "rejected") cache.delete(i);
+            viewed[id] = {History:h.value, Positions:p.value};
+            display(i, h, p);
+          } catch (err) {
+            if (token === selection) put("warnings", "Round " + (i+1) + " · " + err.message);
+          }
+        }
+        ids.forEach((_, i) => button("rounds", "Round " + (i + 1), () => choose(i)));
+        const initial = roundId ? ids.indexOf(roundId) : 0;
+        if (initial < 0) put("warnings", "Requested round is absent from this match. Select a round above.");
+        else if (ids.length) choose(initial);
+      } catch (err) {
+        if (!signal.aborted) put("status", message(err));
+      }
+    };
+    const names = [
+      "",
+      "All charge",
+      "Faction win",
+      "Player win",
+      "Arena result",
+      "Joined",
+      "Ready",
+      "Spawned",
+      "Died",
+      "Kill",
+      "Shot",
+      "Poll opened",
+      "Poll closed",
+      "Player left",
+    ];
+    function fmt(t) {
+      const ticks = Math.round(t * 100);
+      return Math.floor(ticks / 6000) + ":" + ((ticks % 6000) / 100).toFixed(2).padStart(5, "0");
+    }
+    function display(i, h, p) {
+      let errors = [],
+        history = h.value || {},
+        version = Number(history.version?.integerValue),
+        positionVersion = p.value?.version === undefined ? 2 : Number(p.value.version?.integerValue);
+      const supported = (v) => v === 2 || v === 3;
+      if (h.reason) errors.push("History — " + message(h.reason));
+      else if (!supported(version)) errors.push("Unsupported history version " + (version || "unknown"));
+      if (p.reason) errors.push("Positions — " + message(p.reason));
+      else if (!supported(positionVersion)) errors.push("Unsupported positions version " + (positionVersion || "unknown"));
+      else if (supported(version) && positionVersion !== version)
+        errors.push("History and position versions differ. Check the upload.");
+      put("format", "History " + (h.reason ? "—" : "v" + (version || "?")) +
+        "   ·   Positions " + (p.reason ? "—" : "v" + (positionVersion || "?")) +
+        (p.value && !p.value.version ? " (unversioned X/Z)" : ""));
+      function stream(field, kind, v) {
+        try {
+          return decode(field, kind, v);
+        } catch {
+          errors.push(kind + " unavailable or unreadable");
+          return null;
+        }
+      }
+      let events = supported(version) ? stream(history.events, "events",version) : null,
+        board = supported(version) ? stream(history.scoreboard, "scoreboard",version) : null,
+        tracks = p.value && supported(positionVersion) ? stream(p.value.data, "positions",positionVersion) : null;
+      const sampled = !!tracks?.some(tr => tr.points.length);
+      if (!sampled && events?.some(e => e.spawn)) errors.push("Spawn locations only · no movement samples");
+      put("warnings", errors.length ? "Round " + (i + 1) + " · " + errors.join(" · ") : "");
+      if (!events && !board && !tracks) {
+        $("player").hidden = true;
+        return;
+      }
+      put("map", history.mapName?.stringValue || "Map unavailable");
+      put(
+        "teams",
+        [
+          history.attackingFaction?.stringValue || "Unknown",
+          history.defendingFaction?.stringValue || "Unknown",
+        ].join(" vs ") +
+          "  ·  " +
+          (history.gameplayMode?.stringValue || "Mode unknown"),
+      );
+      let people = new Map(),
+        ids = new Map(),
+        bySteam = new Map(),
+        colors = new Map(),
+        end = 0,
+        x0 = Infinity,
+        x1 = -Infinity,
+        z0 = Infinity,
+        z1 = -Infinity;
+      function include(q) {
+        if (!q) return;
+        x0 = Math.min(x0, q.x);
+        x1 = Math.max(x1, q.x);
+        z0 = Math.min(z0, q.z);
+        z1 = Math.max(z1, q.z);
+      }
+      // A Steam-only reference can precede its first complete identity. Never
+      // collapse two different backend accounts on an ambiguous Steam ID.
+      function indexIdentity(obj) {
+        if (!obj.key || !obj.steam || obj.steam === "0") return;
+        const prior = bySteam.get(obj.steam);
+        bySteam.set(obj.steam, prior === undefined || prior === obj.key ? obj.key : null);
+      }
+      for (const record of [...(board || []), ...(tracks || []), ...(events || [])]) {
+        indexIdentity(record);
+        if (record.victim) indexIdentity(record.victim);
+      }
+      function account(obj) {
+        const steam = obj.steam && obj.steam !== "0" ? obj.steam : null;
+        const backend = obj.key || (steam && bySteam.get(steam));
+        if (backend) return "backend:" + backend;
+        if (steam) return "steam:" + steam;
+      }
+      function person(obj, fallback) {
+        const key = account(obj) || fallback;
+        if (!people.has(key)) {
+          people.set(key, { name: obj.name || "Player " + (people.size + 1), key, transitions: [] });
+        }
+        const a = people.get(key);
+        if (obj.team != null) {
+          if (!colors.has(obj.team)) colors.set(obj.team, ["#81cfff", "#ff9580", "#d9c594"][colors.size % 3]);
+          a.color = colors.get(obj.team);
+        }
+        return a;
+      }
+      function transition(a, t, type) {
+        a.transitions.push({ t, type });
+      }
+      function death(a, ref, t) {
+        // A late death must not bring back a disconnected player or end a new session.
+        if (a.slot !== undefined && a.slot !== ref.id) return;
+        const prior = a.transitions.at(-1);
+        if (!prior || prior.type === "spawn") transition(a, t, "death");
+      }
+      function resolve(ref, t, type) {
+        const old = ids.get(ref.id);
+        const fallback = type !== 5 && old ? old.key : "slot:" + ref.id + ":" + people.size;
+        const a = person(ref, fallback);
+        if (type === 13) {
+          if (a === old) ids.delete(ref.id);
+          if (a.slot === undefined || a.slot === ref.id) transition(a, t, "left");
+        } else if (type === 5 || type === 7) {
+          if (old && old !== a) transition(old, t, "left");
+          if (ids.get(a.slot) === a) ids.delete(a.slot);
+          ids.set(ref.id, a);
+          a.slot = ref.id;
+          transition(a, t, type === 5 ? "joined" : "spawn");
+        } else if (!old && a.slot === undefined) {
+          ids.set(ref.id, a);
+          a.slot = ref.id;
+        }
+        return a;
+      }
+      (board || []).forEach((b, j) => Object.assign(person(b, "board" + j), { k: b.k, d: b.d }));
+      for (const e of (events || []).sort((a, b) => a.t - b.t)) {
+        end = Math.max(end, e.t);
+        if (e.id != null) e.a = resolve(e, e.t, e.type);
+        if (e.type === 9) {
+          e.b = resolve(e.victim, e.t, e.type);
+          death(e.b, e.victim, e.t);
+          include(e.killerPosition);
+          include(e.victimPosition);
+        }
+        if (e.type === 8) death(e.a, e, e.t);
+        const who = e.type === 4
+          ? "#" + e.arenaRound + " · " + (e.attackers ? "Attackers" : "Defenders") + " won"
+          : e.a?.name ?? "";
+        e.label =
+          e.type === 9
+            ? who + (e.tk ? " • TK → " : " → ") + e.b.name
+            : names[e.type] + "  " + who;
+      }
+      // Resolve joins before trimming the visible timeline. Spawn coordinates also
+      // cover the fraction of a second before a rounded position sample arrives.
+      tracks ??= [];
+      tracks.forEach((tr, j) => {
+        tr.a = person(tr, "track" + j);
+        tr.a.track = tr;
+      });
+      for (const e of events || []) {
+        if (!e.spawn) continue;
+        if (!e.a.track) {
+          e.a.track = { a: e.a, points: [] };
+          tracks.push(e.a.track);
+        }
+        const tr = e.a.track;
+        tr.spawns ??= [];
+        tr.spawns.push(e.spawn);
+      }
+      let firstSample = Infinity;
+      for (const tr of tracks) {
+        if (tr.spawns) {
+          tr.points = tr.points.concat(tr.spawns);
+          tr.points.sort((a, b) => a.t - b.t);
+        }
+        if (tr.points.length) firstSample = Math.min(firstSample, tr.points[0].t);
+        let previous;
+        for (const q of tr.points) {
+          // Samples are quantized to tenths. Keep exact lifecycle times for visibility.
+          const state = upper(tr.a.transitions, q.t + 0.05);
+          const boundary = tr.a.transitions[state - 1];
+          if (previous) {
+            const dt = q.t - previous.t;
+            const distance = Math.hypot(q.x - previous.x, q.y - previous.y, q.z - previous.z);
+            q.cut = (boundary && boundary.t > previous.t &&
+              (boundary.type !== "death" || boundary.t < q.t - 0.05)) ||
+              (boundary?.type === "death" && boundary.t <= previous.t) ||
+              dt > 5 || distance > 20 * dt;
+          }
+          previous = q;
+          end = Math.max(end, q.t);
+          include(q);
+        }
+      }
+      const firstSpawn = events?.find((e) => e.type === 7);
+      const start = firstSpawn?.t ?? (Number.isFinite(firstSample) ? firstSample : events?.[0]?.t ?? 0);
+      const bounds = x0 === Infinity ? null : { x0, x1, z0, z1 };
+      round = {
+        events: events || [],
+        hasEvents: !!events,
+        version, positionVersion, sampled,
+        tracks,
+        people,
+        start,
+        end,
+        duration: end - start,
+        bounds,
+        cx: bounds ? (x0 + x1) / 2 : 0,
+        cz: bounds ? (z0 + z1) / 2 : 0,
+        scale: bounds && (x1 > x0 || z1 > z0) ? Math.min(940 / (x1 - x0), 440 / (z1 - z0)) : 1,
+      };
+      round.grid = makeGrid(round);
+      $("player").hidden = false;
+      $("seek").max = round.duration;
+      $("seek").disabled = $("play").disabled = !round.duration;
+      $("clock").title = (firstSpawn ? "First spawn" : "First available data") + " at " + fmt(start) + " in the recording";
+      put("rows", "");
+      for (let a of [...people.values()].sort((a, b) => (b.k || 0) - (a.k || 0))) {
+        let row = $("rows").insertRow();
+        row.insertCell().textContent = a.name;
+        row.cells[0].style.color = a.color || "#ddd";
+        a.kills = row.insertCell();
+        a.deaths = row.insertCell();
+        a.tk = row.insertCell();
+        row.insertCell().textContent = a.k ?? "—";
+        row.insertCell().textContent = a.d ?? "—";
+      }
+      if (!people.size) $("rows").insertRow().insertCell().textContent = "No player records";
+      let bar = $("eventsBar").getContext("2d");
+      bar.clearRect(0, 0, 1200, 14);
+      for (let e of round.events)
+        if (e.type === 9) {
+          bar.fillStyle = e.tk ? "#f2cb84" : e.a?.color || "#b7c7d3";
+          bar.fillRect(1 + (1196 * (e.t - round.start)) / (round.duration || 1), 3, 2, 11);
+        }
+      buildFeed();
+      seek(round.start);
+    }
+    function identityLabel(ref) {
+      return "PlayerId " + ref.id + " · SteamId " + (ref.steam || "0") + " · BackendId " + (ref.key || "unavailable");
+    }
+    function buildFeed() {
+      round.active = null;
+      put("feed", "");
+      round.feed = round.events.filter((e) => e.t >= round.start && ($("filter").selectedIndex || e.type === 9));
+      for (let e of round.feed) {
+        e.btn = button("feed", fmt(e.t - round.start) + "   " + e.label, () => {
+          pause();
+          seek(e.t);
+        });
+        if (e.id != null) e.btn.title = identityLabel(e);
+        if (e.type === 9) {
+          e.btn.title += "\nVictim · " + identityLabel(e.victim);
+          const coords = (q) => q ? [q.x, q.y, q.z].map((v) => v.toFixed(2)).join(", ") : "unavailable";
+          const detail = document.createElement("div");
+          detail.className = "sub";
+          detail.textContent = round.version === 2 ? "v2 · Dashed ring uses last victim sample when available" : "Killer XYZ " + coords(e.killerPosition) + " · Victim XYZ " + coords(e.victimPosition);
+          e.btn.append(detail);
+        }
+      }
+      if (!round.feed.length)
+        put("feed", round.hasEvents ? "No matching events" : "Event stream unavailable");
+      rendered = -1;
+    }
+    $("filter").onchange = () => {
+      buildFeed();
+      seek(time);
+    };
+    function upper(arr, t) {
+      let l = 0,
+        r = arr.length;
+      while (l < r) {
+        let m = (l + r) >> 1;
+        if (arr[m].t <= t) l = m + 1;
+        else r = m;
+      }
+      return l;
+    }
+    function seek(t) {
+      time = Math.max(round.start, Math.min(round.end, t));
+      $("seek").value = time - round.start;
+      put("clock", fmt(time - round.start) + " / " + fmt(round.duration));
+      const n = upper(round.events, time);
+      if (n !== rendered) {
+        rendered = n;
+        for (let a of round.people.values()) {
+          a.count = 0;
+          a.teamkills = 0;
+          a.dead = false;
+          a.losses = 0;
+        }
+        for (let i = 0; i < n; i++) {
+          let e = round.events[i];
+          if (e.type === 7 || e.type === 5) e.a.dead = false;
+          if (e.type === 9 && e.a !== e.b) e.tk ? e.a.teamkills++ : e.a.count++;
+          const victim = e.type === 9 ? e.b : e.type === 8 ? e.a : null;
+          if (victim && !victim.dead) {
+            victim.losses++;
+            victim.dead = true;
+          }
+        }
+        for (let a of round.people.values()) {
+          a.kills.textContent = round.hasEvents ? a.count : "—";
+          a.deaths.textContent = round.hasEvents ? a.losses : "—";
+          a.tk.textContent = round.hasEvents ? a.teamkills : "—";
+        }
+        let k = upper(round.feed, time) - 1;
+        if (round.active !== k) {
+          round.active = k;
+          round.feed.forEach((e, i) => (e.btn.className = i === k ? "current" : i < k ? "seen" : ""));
+          let b = round.feed[k]?.btn;
+          $("feed").scrollTop = b ? b.offsetTop - $("feed").offsetTop - 90 : 0;
+        }
+      }
+      draw();
+    }
+    // Evaluate from replay time alone so seeking and playback produce identical frames.
+    function positionAt(points, t, index, smooth) {
+      const a = points[index], b = points[index + 1];
+      if (!a || !smooth || !b || b.cut || b.t <= a.t || t <= a.t) return a;
+      const fraction = (t - a.t) / (b.t - a.t);
+      return {
+        x: a.x + (b.x - a.x) * fraction,
+        y: a.y + (b.y - a.y) * fraction,
+        z: a.z + (b.z - a.z) * fraction,
+        t: a.t,
+        interpolated: true,
+      };
+    }
+    function eventPoint(q) {
+      if (q) return [500 + (q.x - round.cx) * round.scale, 272 - (q.z - round.cz) * round.scale];
+    }
+    $("motion").onchange = () => draw();
+    function makeGrid({ bounds, cx, cz, scale }) {
+      if (!bounds) return null;
+      const grid = document.createElement("canvas");
+      grid.width = 1000;
+      grid.height = 545;
+      const c = grid.getContext("2d");
+      const { x0, x1, z0, z1 } = bounds;
+      // Small margin around the extreme positions keeps marker edges visible.
+      const width = Math.max(96, (x1 - x0) * scale + 32);
+      const height = Math.max(96, (z1 - z0) * scale + 32);
+      const left = 500 - width / 2, top = 272 - height / 2;
+      c.fillStyle = "#17252f";
+      c.fillRect(left, top, width, height);
+      const target = 54 / scale;
+      const power = 10 ** Math.floor(Math.log10(target));
+      const step = [1, 2, 5, 10].find((n) => n * power >= target) * power;
+      c.strokeStyle = "#324452";
+      c.beginPath();
+      for (let i = 0, x = Math.ceil(x0 / step) * step; x <= x1 && i < 20; i++, x += step) {
+        const px = 500 + (x - cx) * scale;
+        c.moveTo(px, top);
+        c.lineTo(px, top + height);
+      }
+      for (let i = 0, z = Math.ceil(z0 / step) * step; z <= z1 && i < 12; i++, z += step) {
+        const py = 272 - (z - cz) * scale;
+        c.moveTo(left, py);
+        c.lineTo(left + width, py);
+      }
+      c.stroke();
+      c.strokeStyle = "#536977";
+      c.strokeRect(left, top, width, height);
+      c.fillStyle = "#a5b2c7";
+      c.font = "17px system-ui";
+      c.textAlign = "right";
+      c.fillText("X " + x0.toFixed(1) + " … " + x1.toFixed(1) +
+        "    Z " + z0.toFixed(1) + " … " + z1.toFixed(1), 980, 534);
+      return grid;
+    }
+    function draw() {
+      let c = $("field").getContext("2d");
+      c.clearRect(0, 0, 1000, 545);
+      if (round.grid) c.drawImage(round.grid, 0, 0);
+      let show = 0;
+      const smooth = $("motion").value === "smooth";
+      round.visible = [];
+      for (let tr of round.tracks) {
+        const states = tr.a.transitions;
+        const state = states[upper(states, time) - 1];
+        if (!state && states[0] && ["spawn","joined"].includes(states[0].type)) continue;
+        if (state?.type === "death" || state?.type === "left" || state?.type === "joined") continue;
+        const sampleTime = time;
+        const index = upper(tr.points, sampleTime) - 1;
+        const q = positionAt(tr.points, sampleTime, index, smooth);
+        if (!q || (state?.type === "spawn" && q.t < state.t - 0.05)) continue;
+        let x = 500 + (q.x - round.cx) * round.scale,
+          y = 272 - (q.z - round.cz) * round.scale;
+        round.visible.push({ x, y, q, a: tr.a });
+        show++;
+        c.strokeStyle = tr.a.color || "#f4ce88";
+        c.globalAlpha = 0.45;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(x, y);
+        for (let j = index; j >= 0 && tr.points[j].t >= time - 8; j--) {
+          if (j < index && tr.points[j + 1].cut) break;
+          let v = tr.points[j];
+          c.lineTo(500 + (v.x - round.cx) * round.scale, 272 - (v.z - round.cz) * round.scale);
+        }
+        c.stroke();
+        c.globalAlpha = 1;
+        c.fillStyle = tr.a.color || "#f4ce88";
+        c.beginPath();
+        c.arc(x, y, 7, 0, Math.PI * 2);
+        c.fill();
+        if (round.tracks.length <= 30) {
+          c.font = "17px system-ui";
+          c.fillText(tr.a.name.slice(0, 16), Math.min(840, x + 10), y - 8);
+        }
+      }
+      c.strokeStyle = "#ffe2a4";
+      c.lineWidth = 3;
+      for (let i = upper(round.events, time) - 1; i >= 0 && round.events[i].t >= time - 3; i--) {
+        let e = round.events[i];
+        if (e.type !== 9) continue;
+        const a = eventPoint(e.killerPosition);
+        const points = round.sampled && round.version === 2 && e.b.track?.points;
+        const estimate = points && points[upper(points, e.t) - 1];
+        const b = eventPoint(e.victimPosition || estimate);
+        c.setLineDash(estimate ? [4, 4] : []);
+        if (a) {
+          c.beginPath();
+          c.arc(...a, 10, 0, 2 * Math.PI);
+          c.stroke();
+        }
+        if (b) {
+          if (a) {
+            c.beginPath();
+            c.moveTo(...a);
+            c.lineTo(...b);
+            c.stroke();
+          }
+          c.beginPath();
+          c.arc(...b, 16, 0, 2 * Math.PI);
+          c.stroke();
+        }
+      }
+      c.setLineDash([]);
+      let hover = round.hover && round.visible.find((m) => m.a === round.hover);
+      if (hover) {
+        c.strokeStyle = "#fff";
+        c.beginPath();
+        c.arc(hover.x, hover.y, 12, 0, Math.PI * 2);
+        c.stroke();
+        put(
+          "legend",
+          hover.a.name +
+            "  ·  X " +
+            hover.q.x.toFixed(1) +
+            "  /  Y " +
+            (round.positionVersion === 3 ? hover.q.y.toFixed(1) : "—") +
+            "  /  Z " +
+            hover.q.z.toFixed(1) +
+            (hover.q.interpolated ? "  ·  Interpolated · Prior sample " : "  ·  Sample ") +
+            (time - hover.q.t).toFixed(1) +
+            "s ago",
+        );
+      } else
+        put(
+          "legend",
+          "Inspect a dot for coordinates  ·  Trails show the last 8s  ·  Timeline ticks mark kills",
+        );
+      c.fillStyle = "#ced8e5";
+      c.font = "18px system-ui";
+      c.fillText(
+        show
+          ? "X / Z   ·   " + show + (!round.sampled ? " spawn locations" : smooth ? " positions · Smooth" : " positions · Recorded")
+          : round.tracks.length
+            ? "No active positions at this time"
+            : "No position samples",
+        20,
+        30,
+      );
+    }
+    $("field").onpointermove = $("field").onpointerdown = (e) => {
+      const r = $("field").getBoundingClientRect(),
+        s = Math.min(r.width / 1000, r.height / 545);
+      const x = (e.clientX - r.left - r.width / 2) / s + 500,
+        y = (e.clientY - r.top - r.height / 2) / s + 272;
+      let nearest = 16 / s;
+      round.hover = null;
+      for (let m of round.visible) {
+        let d = Math.hypot(x - m.x, y - m.y);
+        if (d < nearest) {
+          nearest = d;
+          round.hover = m.a;
+        }
+      }
+      draw();
+    };
+    $("field").onpointerleave = () => {
+      round.hover = null;
+      draw();
+    };
+    function pause() {
+      playing = false;
+      cancelAnimationFrame(frame);
+      put("play", "▶ Play");
+    }
+    function tick(now) {
+      if (!playing) return;
+      seek(time + ((now - lastTime) * parseFloat($("speed").value)) / 1000);
+      lastTime = now;
+      if (time >= round.end) pause();
+      else frame = requestAnimationFrame(tick);
+    }
+    $("play").onclick = () => {
+      if (playing) return pause();
+      if (time >= round.end) seek(round.start);
+      playing = true;
+      put("play", "Ⅱ Pause");
+      lastTime = performance.now();
+      frame = requestAnimationFrame(tick);
+    };
+    $("seek").oninput = () => {
+      pause();
+      seek(round.start + Number($("seek").value));
+    };
+    $("back").onclick = () => { pause(); seek(time - 1); };
+    $("forward").onclick = () => { pause(); seek(time + 1); };
+    $("prev").onclick = () => {
+      pause();
+      seek(round.events.findLast((e) => e.type === 9 && e.t < time)?.t ?? round.start);
+    };
+    $("next").onclick = () => {
+      pause();
+      seek(round.events.find((e) => e.type === 9 && e.t > time)?.t ?? round.end);
+    };
+  </script>
+</html>

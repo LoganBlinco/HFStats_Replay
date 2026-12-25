@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# Locally exported matches may contain player identifiers
+HFStats-*.json
